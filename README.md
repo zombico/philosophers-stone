@@ -1,8 +1,35 @@
 # Philosopher's Stone
 
-A standalone playable game exported from [mojulo](https://github.com/zombico/mojulo) — recipes, not renders: `recipe/` is the sovereign source, everything else is its deterministic derived render.
+**Play it now: https://zombico.github.io/philosophers-stone/**
 
-> a cute-alchemy match-3 — swap reagents to transmute; promote matches into Aqua Vitae, the Athanor furnace, and the Stone itself (Free Play or the timed Alchemist’s Trial)
+> a cute-alchemy match-3 — swap reagents to transmute
+
+A 32-bit match-3 game that runs entirely in your browser — no server, no install, no account. Exported from [mojulo](https://github.com/zombico/mojulo) as recipes, not renders: `recipe/` is the sovereign source, `game.html` is its deterministic derived render.
+
+## How to play
+
+The board is an 8×8 grid of colored **reagent** gems. Swap two adjacent reagents to line up three or more of a color — they dissolve for score, the columns drop, fresh reagents refill from the top, and cascades chain on their own. The alchemy is in the **promotions**: a match bigger than three doesn't just clear, it transmutes —
+
+- a line of **4** distils an **Aqua Vitae** that clears a whole row or column
+- an L or T of **5** fires the **Athanor** furnace, bursting a 3×3
+- a straight **5** brews the **Philosopher's Stone** itself — a prismatic bomb that transmutes every reagent of one color off the board
+
+Two modes: **Free Play** (endless score-attack) and the **Alchemist's Trial** (timed level progression). Touch and keyboard both work; the cabinet is phone-postured.
+
+## How it was built with mojulo
+
+Philosopher's Stone is a game in mojulo's **pixelizer register**, riding the same reducer-game seam as [Brickster](https://github.com/zombico/brickster):
+
+- **The core is a pure reducer.** One function, `step(state, action) → state` — no DOM, no timers. The cascade is the data model, not a special case: match → clear → gravity → top-refill → re-match, looped until the board settles; combo chains fall out of the loop rather than living in bespoke code. The dice are seeded (mulberry32, carried in the state), so seed + input sequence replay to a byte-identical board — `Math.random` never appears.
+- **Fairness is a tested invariant, not a hope.** The initial board spawns with zero pre-made matches, a legal swap always exists (a seeded reshuffle restores one if a settle leaves the board dead), and both guarantees have their own unit tests in the substrate.
+- **The skin resolves state to pixels.** The 32-bit gem raster is SVG emitted by the pixelizer engine, with animated cascades (slide-swap, per-gem pop, slide-down drop). The doctrine is *raster = world, overlay = communication*: score, moves, and interstitials are real DOM text layered over the raster, never pixels.
+- **The shell is the cabinet**, with a [beats](https://github.com/zombico/mojulo) music kernel that synthesizes the theme loop and foley cues in the browser from a tiny seeded score — no audio files, nothing sampled.
+
+The minted artifact in mojulo is not this HTML — it is the small manifest in [`recipe/game.json`](recipe/game.json): engine, reducer, register, title, tagline, theme colors, music on. Mojulo regenerates the playable page from that recipe on every request; `export_game` captured one such render into this single self-contained file.
+
+## How it works
+
+There is no game server and no external dependency — `game.html` (~140 KB) carries the engine, the reducer, the skin, the shell, and the music kernel. Any static host serves it (GitHub Pages does here); opening it straight from the filesystem also plays, though some browsers mute the music from `file://`.
 
 ## Provenance
 
@@ -10,28 +37,4 @@ A standalone playable game exported from [mojulo](https://github.com/zombico/moj
 - manifest sha256/16: `2fc8d59708094409`
 - engine: pixelizer (single-file 2D reducer game)
 
-## How to play
-
-Serve this folder with any static server and open `game.html`:
-
-```bash
-npx serve .        # or: python3 -m http.server
-```
-
-GitHub Pages works as-is (the folder has zero external dependencies — no CDN, no
-network fetches at play time). Opening `game.html` straight from the filesystem
-(`file://`) also plays, though some browsers block the music track there — a
-static server restores it.
-
-## How to re-mint
-
-On any host running mojulo, the recipes under `recipe/` reproduce this artifact:
-each `recipe/<ref>.json` is a world manifest (`compose_world` + its `game:`
-channel mints the level), and `recipe/game.json` is the game manifest
-(`create_game` promotes the levels back into this shell). Same recipes → the
-same game, byte-for-byte where it matters.
-
-## Files
-
-- `game.html` — 138 KB
-- `recipe/` — 0 KB
+On any host running mojulo, `recipe/game.json` reproduces this artifact: the manifest names the reducer and register, and the substrate re-emits the same page deterministically. Same recipe → the same game.
