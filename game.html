@@ -1,0 +1,2837 @@
+<!doctype html><meta charset="utf-8"><title>Philosopher's Stone</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  body { background: #120c1c; color: #8a7ea6; display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; margin: 0;
+         font: 13px/1.6 'SF Mono', Menlo, Consolas, monospace; touch-action: manipulation; }
+  #frame { display: flex; gap: 28px; align-items: flex-start; }
+  #board-outer { position: relative; }
+  #board-wrap { position: relative; transform-origin: 0 0; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #game { position: relative; background: #161022; border-radius: 6px; overflow: hidden; }
+  .gem { position: absolute; left: 0; top: 0; width: 64px; height: 64px; will-change: transform; }
+  .gem svg { display: block; transform-origin: center; }
+  #game.falling .gem { transition: transform 380ms cubic-bezier(.34,1.28,.5,1); } /* FALL_MS; slide + a little landing bounce */
+  #game.swapping .gem { transition: transform 200ms cubic-bezier(.4,0,.2,1); } /* SWAP_SLIDE_MS; the two gems trade places */
+  .gem.armed { filter: drop-shadow(0 0 5px #ffe27a) brightness(1.15); z-index: 2; }
+  .gem.popping { animation: popfx 300ms ease-out forwards; z-index: 3; }
+  .gem.popping svg { transition: transform 300ms ease-in; transform: scale(0.18); }
+  @keyframes popfx { 0% { filter: brightness(2); } 100% { opacity: 0; filter: brightness(2); } }
+  #cursor { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 3px solid #ffe27a;
+            border-radius: 6px; pointer-events: none; transition: transform 80ms ease-out; box-shadow: 0 0 10px rgba(255,226,122,0.5); z-index: 4; }
+  #splash, #over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                   background: rgba(18,12,28,0.86); border-radius: 6px; text-align: center; cursor: pointer; z-index: 5; }
+  #over { display: none; }
+  #splash h2 { color: #c9a227; letter-spacing: 3px; font-size: 18px; margin: 0 0 8px; }
+  #splash p, #over .card { color: #8a7ea6; margin: 2px; font-size: 12px; }
+  #over .card { color: #f2eefb; font-size: 16px; }
+  #over #over-msg { color: #e8564a; font-size: 18px; margin-bottom: 6px; }
+  #hud { display: flex; flex-direction: column; min-width: 188px; padding-top: 6px; }
+  #hud h1 { font-size: 14px; letter-spacing: 2px; color: #c9a227; margin: 0 0 4px; font-weight: 600; }
+  #hud .sub { color: #6b5f86; margin-bottom: 12px; font-size: 11px; }
+  #modes { display: flex; gap: 6px; margin-bottom: 12px; }
+  #modes button { flex: 1; border: 2px solid #38304a; background: #1c1428; color: #8a7ea6; font: inherit; font-size: 11px;
+                  padding: 6px 4px; border-radius: 14px; cursor: pointer; }
+  #modes button.on { background: #c9a227; color: #1c1428; border-color: #ffe27a; }
+  #hud .label { font-size: 11px; letter-spacing: 3px; color: #7e6f96; margin-top: 12px; }
+  #hud .value { font-size: 26px; color: #f2eefb; }
+  #hud .value.sm { font-size: 18px; }
+  #timebar { height: 12px; border-radius: 6px; background: #241a30; margin-top: 4px; overflow: hidden; }
+  #timebar-fill { height: 100%; width: 100%; background: #33c866; transition: width 120ms linear, background 300ms; }
+  #time { float: right; color: #f2eefb; letter-spacing: 0; }
+  .timed-only, .free-only { display: none; }
+  #hud.timed .timed-only { display: block; }
+  #hud.free .free-only { display: block; }
+  #legend { margin-top: 18px; font-size: 11px; color: #6b5f86; line-height: 1.7; }
+  #legend b { color: #c9a227; font-weight: 600; }
+  #audio { margin-top: 16px; }
+  #mute-btn { border: 2px solid #38304a; background: #1c1428; color: #8a7ea6; font: inherit; font-size: 11px; padding: 6px 12px; border-radius: 14px; cursor: pointer; }
+  #mute-btn.muted { color: #4a4458; text-decoration: line-through; }
+  #keys { text-align: center; margin-top: 16px; color: #6b5f86; font-size: 11px; }
+  /* the phone posture: mode row + stat strip above a fit-scaled board */
+  @media (max-width: 760px) {
+    body { place-items: start center; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); }
+    #frame { flex-direction: column-reverse; align-items: center; gap: 10px; }
+    #hud { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: end;
+           column-gap: 16px; row-gap: 2px; min-width: 0; padding: 0; max-width: 96vw; }
+    #hud h1 { width: 100%; text-align: center; margin: 0; font-size: 12px; }
+    #hud .sub, #legend { display: none; }
+    #modes { width: 100%; justify-content: center; margin: 4px 0 2px; }
+    #modes button { flex: 0 1 132px; }
+    #hud .label { margin-top: 0; font-size: 9px; text-align: center; }
+    #hud .value { font-size: 16px; text-align: center; }
+    #hud .value.sm { font-size: 13px; }
+    #time-stat { width: 100%; order: 9; margin-top: 2px; }
+    #audio { order: 10; margin: 2px 0 0; }
+    #keys { display: none; }
+  }
+</style>
+<div>
+  <div id="frame">
+    <div id="board-outer"><div id="board-wrap">
+      <div id="game"></div>
+      <div id="cursor"></div>
+      <div id="splash"><h2>PHILOSOPHER'S STONE</h2><p>swap adjacent reagents to make 3+</p><p>4 &rarr; Aqua Vitae &middot; L/T &rarr; Athanor &middot; 5 &rarr; the Stone</p><p style="margin-top:10px;color:#c9a227">tap, click, or press a key to begin</p></div>
+      <div id="over"><div class="card"><div id="over-msg"></div>tap or press r to retry</div></div>
+    </div></div>
+    <div id="hud" class="free">
+      <h1>PHILOSOPHER'S STONE</h1>
+      <div class="sub">a cute-alchemy transmutation</div>
+      <div id="modes">
+        <button id="free-btn" class="on">Free Play</button>
+        <button id="timed-btn">Alchemist's Trial</button>
+      </div>
+      <div class="stat timed-only"><div class="label">LEVEL</div><div class="value" id="level"></div></div>
+      <div class="stat timed-only" id="time-stat">
+        <div class="label">TIME <span id="time"></span></div>
+        <div id="timebar"><div id="timebar-fill"></div></div>
+      </div>
+      <div class="stat"><div class="label">SCORE</div><div class="value" id="score"></div></div>
+      <div class="stat timed-only"><div class="label">TARGET</div><div class="value sm" id="target"></div></div>
+      <div class="stat free-only"><div class="label">MOVES</div><div class="value" id="moves"></div></div>
+      <div class="stat"><div class="label">STONES BREWED</div><div class="value" id="stones"></div></div>
+      <div class="stat free-only"><div class="label">CASCADE</div><div class="value" id="chain"></div></div>
+      <div id="legend">
+        <b>Aqua Vitae</b> — a bar; clears its line<br>
+        <b>Athanor</b> — a furnace; bursts 3×3<br>
+        <b>Philosopher's Stone</b> — swap onto a<br>reagent to transmute that whole colour
+      </div>
+      <div id="audio"><button id="mute-btn" aria-pressed="false" aria-label="mute music">&#9834; music</button></div>
+    </div>
+  </div>
+  <div id="keys">drag or tap-tap adjacent gems &middot; arrows move cursor &middot; enter selects &middot; r restart</div>
+</div>
+<script>
+/**
+ * pixelizer — directed pixels on a deterministic frame (P0 + tile
+ * lattice + track grammar).
+ *
+ * The raster mirror of the polygonizer. A recipe is tiny declarative
+ * state in the PPU mold — palettes + rasters (cell strings) + integer
+ * placements + tracks — and a frame is a pure resolution of that
+ * state: resolveFrame(recipe, t) re-derives the whole raster every
+ * call. No retained scene graph, no mutation between frames; same
+ * recipe + same t → byte-identical SVG.
+ *
+ * Two tiers, the NES's own split:
+ * - tiles (nametable analog): a bank of small rasters + a legend +
+ *   char rows; the map is tile *references*, never freehand pixels.
+ * - placements (OAM analog): sprites at integer cells, resolved
+ *   through tracks. Track props are a closed grammar:
+ *     facing — E paints through the E-W reflect (the flip bit as
+ *              grammar; a flipped frame carries zero new pixel data)
+ *     sprite — frame-variant swap (walk-1/walk-2/squashed); variants
+ *              must share the base sprite's size
+ *     cell   — integer cell path (jump arcs, patrols)
+ *
+ * Doctrine, invariants, and the phase ladder: ./pixelizer.plan.md.
+ */
+
+const FACINGS = ['W', 'E'];
+const TRACK_PROPS = ['facing', 'sprite', 'cell'];
+const REGISTERS = { '8bit': 3, '16bit': 15 }; // colors + transparent per raster — the era IS the budget (matches cutscene.js)
+
+const isInt = (n) => Number.isInteger(n);
+const isHexColor = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
+const isCellPair = (v) => Array.isArray(v) && v.length === 2 && isInt(v[0]) && isInt(v[1]);
+
+/** Cell char → 1-based palette index: '1'-'9' then 'a'-'f' (hex; the snes tier needs 15). */
+const charIdx = (ch) => parseInt(ch, 16);
+
+const budgetOf = (recipe) => REGISTERS[recipe?.register ?? '8bit'];
+
+/** tiles may be one lattice or an ordered list of them (the SNES's background layers). */
+const tileLayers = (tiles) => (Array.isArray(tiles) ? tiles : tiles ? [tiles] : []);
+
+/** Shared raster check for sprites and bank tiles: size, palette budget, cell chars. */
+function validateRaster(label, raster, errors, budget) {
+  const [w, h] = Array.isArray(raster?.size) ? raster.size : [];
+  if (!isInt(w) || !isInt(h) || w < 1 || h < 1) {
+    errors.push(`${label}: size must be two positive integers`);
+    return false;
+  }
+  const palette = raster.palette;
+  if (!Array.isArray(palette) || palette.length < 1 || palette.length > budget) {
+    errors.push(`${label}: palette must hold 1-${budget} colors (+ transparent), got ${Array.isArray(palette) ? palette.length : typeof palette}`);
+  } else {
+    palette.forEach((c, i) => {
+      if (!isHexColor(c)) errors.push(`${label}: palette[${i}] must be #rrggbb, got ${JSON.stringify(c)}`);
+    });
+  }
+  const cells = raster.cells;
+  if (!Array.isArray(cells) || cells.length !== h) {
+    errors.push(`${label}: cells must hold exactly ${h} rows, got ${Array.isArray(cells) ? cells.length : typeof cells}`);
+    return false;
+  }
+  const maxDigit = Array.isArray(palette) ? Math.min(palette.length, budget) : 0;
+  cells.forEach((row, y) => {
+    if (typeof row !== 'string' || row.length !== w) {
+      errors.push(`${label}: row ${y} must be a ${w}-char string, got ${typeof row === 'string' ? row.length : typeof row} chars`);
+      return;
+    }
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      if (ch === '.') continue;
+      const idx = charIdx(ch);
+      if (!isInt(idx) || idx < 1 || idx > maxDigit) {
+        errors.push(`${label}: cell (${x},${y}) char "${ch}" is outside palette budget 1-${maxDigit}`);
+      }
+    }
+  });
+  return true;
+}
+
+/**
+ * Validate a pixel-map recipe at mint time. Returns a list of error
+ * strings; empty list means the recipe is mintable. Bad palette
+ * indices, ragged rows, out-of-bounds placements, dangling tile or
+ * sprite refs, and off-grammar tracks all fail here with clear
+ * messages, never at render time.
+ */
+function validatePixelRecipe(recipe) {
+  const errors = [];
+  if (!recipe || typeof recipe !== 'object') return ['recipe must be an object'];
+
+  const [mapW, mapH] = Array.isArray(recipe.size) ? recipe.size : [];
+  if (!isInt(mapW) || !isInt(mapH) || mapW < 1 || mapH < 1) {
+    errors.push(`size must be two positive integer cells, got ${JSON.stringify(recipe.size)}`);
+  }
+  if (recipe.background != null && !isHexColor(recipe.background)) {
+    errors.push(`background must be a #rrggbb color or null, got ${JSON.stringify(recipe.background)}`);
+  }
+  if (recipe.register != null && !REGISTERS[recipe.register]) {
+    errors.push(`register must be one of ${Object.keys(REGISTERS).join('/')}, got ${JSON.stringify(recipe.register)}`);
+  }
+  const budget = budgetOf(recipe);
+
+  const sprites = recipe.sprites || {};
+  for (const [id, sprite] of Object.entries(sprites)) validateRaster(`sprite "${id}"`, sprite, errors, budget);
+
+  tileLayers(recipe.tiles).forEach((tiles, li) => {
+    const where = tileLayers(recipe.tiles).length > 1 ? `tiles[${li}]` : 'tiles';
+    const [tw, th] = Array.isArray(tiles.tileSize) ? tiles.tileSize : [];
+    if (!isInt(tw) || !isInt(th) || tw < 1 || th < 1) {
+      errors.push(`${where}.tileSize must be two positive integers, got ${JSON.stringify(tiles.tileSize)}`);
+    }
+    const bank = tiles.bank || {};
+    for (const [id, tile] of Object.entries(bank)) {
+      if (validateRaster(`tile "${id}"`, tile, errors, budget) && isInt(tw)) {
+        if (tile.size[0] !== tw || tile.size[1] !== th) {
+          errors.push(`tile "${id}": size ${tile.size[0]}x${tile.size[1]} must match tileSize ${tw}x${th}`);
+        }
+      }
+    }
+    const legend = tiles.legend || {};
+    for (const [ch, tileId] of Object.entries(legend)) {
+      if (ch.length !== 1 || ch === '.') errors.push(`${where}.legend key ${JSON.stringify(ch)} must be a single non-"." char`);
+      if (!bank[tileId]) errors.push(`${where}.legend "${ch}": unknown tile "${tileId}"`);
+    }
+    const rows = tiles.rows || [];
+    if (isInt(tw) && isInt(mapW)) {
+      if (rows.length * th > mapH) errors.push(`${where}.rows: ${rows.length} rows of ${th}px overflow the ${mapH}px map`);
+      rows.forEach((row, y) => {
+        if (typeof row !== 'string' || row.length * tw > mapW) {
+          errors.push(`${where}.rows[${y}]: ${typeof row === 'string' ? row.length : typeof row} tiles of ${tw}px overflow the ${mapW}px map`);
+          return;
+        }
+        for (const ch of row) {
+          if (ch !== '.' && !legend[ch]) errors.push(`${where}.rows[${y}]: char "${ch}" is not in the legend`);
+        }
+      });
+    }
+  });
+
+  const placements = recipe.placements || [];
+  const placementById = {};
+  placements.forEach((p, i) => {
+    const label = p?.id ? `placement "${p.id}"` : `placement[${i}]`;
+    if (p?.id) {
+      if (placementById[p.id]) errors.push(`${label}: duplicate id`);
+      placementById[p.id] = p;
+    }
+    const sprite = sprites[p?.sprite];
+    if (!sprite) {
+      errors.push(`${label}: unknown sprite "${p?.sprite}"`);
+      return;
+    }
+    if (!isCellPair(p.cell)) {
+      errors.push(`${label}: cell must be two integers, got ${JSON.stringify(p.cell)}`);
+      return;
+    }
+    const [w, h] = sprite.size;
+    const [cx, cy] = p.cell;
+    if (isInt(mapW) && (cx < 0 || cy < 0 || cx + w > mapW || cy + h > mapH)) {
+      errors.push(`${label}: sprite ${w}x${h} at cell (${cx},${cy}) leaves the ${mapW}x${mapH} map`);
+    }
+    if (p.facing != null && !FACINGS.includes(p.facing)) {
+      errors.push(`${label}: facing must be one of ${FACINGS.join('/')}, got ${JSON.stringify(p.facing)}`);
+    }
+  });
+
+  const tracks = recipe.animation?.tracks || [];
+  tracks.forEach((tr, i) => {
+    const base = placementById[tr?.target];
+    if (!base) {
+      errors.push(`track[${i}]: target "${tr?.target}" matches no placement id`);
+      return;
+    }
+    if (!TRACK_PROPS.includes(tr?.prop)) {
+      errors.push(`track[${i}]: prop must be one of ${TRACK_PROPS.join('/')}, got ${JSON.stringify(tr?.prop)}`);
+      return;
+    }
+    if (!Array.isArray(tr?.values) || tr.values.length < 1) {
+      errors.push(`track[${i}]: values must be a non-empty list`);
+      return;
+    }
+    const baseSprite = sprites[base.sprite];
+    tr.values.forEach((v, j) => {
+      if (tr.prop === 'facing' && !FACINGS.includes(v)) {
+        errors.push(`track[${i}]: values[${j}] must be one of ${FACINGS.join('/')}, got ${JSON.stringify(v)}`);
+      }
+      if (tr.prop === 'sprite') {
+        const variant = sprites[v];
+        if (!variant) {
+          errors.push(`track[${i}]: values[${j}] unknown sprite "${v}"`);
+        } else if (baseSprite && (variant.size[0] !== baseSprite.size[0] || variant.size[1] !== baseSprite.size[1])) {
+          errors.push(`track[${i}]: variant "${v}" is ${variant.size[0]}x${variant.size[1]}, base "${base.sprite}" is ${baseSprite.size[0]}x${baseSprite.size[1]} — variants share the base size`);
+        }
+      }
+      if (tr.prop === 'cell') {
+        if (!isCellPair(v)) {
+          errors.push(`track[${i}]: values[${j}] must be two integers, got ${JSON.stringify(v)}`);
+        } else if (baseSprite && isInt(mapW)) {
+          const [w, h] = baseSprite.size;
+          if (v[0] < 0 || v[1] < 0 || v[0] + w > mapW || v[1] + h > mapH) {
+            errors.push(`track[${i}]: values[${j}] (${v[0]},${v[1]}) leaves the ${mapW}x${mapH} map`);
+          }
+        }
+      }
+    });
+  });
+
+  return errors;
+}
+
+/** E-W reflect as grammar: reverse each authored row. Zero new pixel data. */
+function reflectCellsEW(cells) {
+  return cells.map((row) => [...row].reverse().join(''));
+}
+
+function blit(grid, raster, ox, oy, cells) {
+  const [w, h] = raster.size;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const ch = cells[y][x];
+      if (ch === '.') continue;
+      grid[oy + y][ox + x] = raster.palette[charIdx(ch) - 1]; // '1' → palette[0], 'f' → palette[14]
+    }
+  }
+}
+
+/**
+ * Resolve one frame — a pure function of (recipe, t). Tiles paint
+ * first (the nametable), then placements in declaration order (back
+ * to front). Tracks override placement props by t modulo the track's
+ * value cycle; sprites are authored facing W, so a resolved facing of
+ * E paints through the E-W reflect. Returns { width, height, grid }
+ * with grid[y][x] = '#rrggbb' | null (null = background).
+ */
+function resolveFrame(recipe, t) {
+  if (!isInt(t) || t < 0) throw new Error(`frame index must be a non-negative integer, got ${t}`);
+  const [mapW, mapH] = recipe.size;
+  const grid = Array.from({ length: mapH }, () => new Array(mapW).fill(null));
+
+  for (const { tileSize: [tw, th], bank, legend, rows = [] } of tileLayers(recipe.tiles)) {
+    rows.forEach((row, ty) => {
+      for (let tx = 0; tx < row.length; tx++) {
+        const tile = row[tx] === '.' ? null : bank[legend[row[tx]]];
+        if (tile) blit(grid, tile, tx * tw, ty * th, tile.cells);
+      }
+    });
+  }
+
+  const overrides = {};
+  for (const tr of recipe.animation?.tracks || []) {
+    overrides[tr.target] = { ...(overrides[tr.target] || {}), [tr.prop]: tr.values[t % tr.values.length] };
+  }
+
+  for (const p of recipe.placements || []) {
+    const sprite = recipe.sprites[overrides[p.id]?.sprite ?? p.sprite];
+    const facing = overrides[p.id]?.facing ?? p.facing ?? 'W';
+    const cells = facing === 'E' ? reflectCellsEW(sprite.cells) : sprite.cells;
+    const [cx, cy] = overrides[p.id]?.cell ?? p.cell;
+    blit(grid, sprite, cx, cy, cells);
+  }
+
+  return { width: mapW, height: mapH, grid };
+}
+
+/**
+ * Emit one frame as crisp-edges SVG: a background rect, then one
+ * merged path per color with horizontal runs collapsed. Colors emit
+ * in sorted order and runs in row-major order so the same frame is
+ * always the same bytes.
+ */
+function emitPixelSvg(recipe, t, { scale = 12 } = {}) {
+  const { width, height, grid } = resolveFrame(recipe, t);
+  const byColor = new Map();
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const color = grid[y][x];
+      if (!color) continue;
+      let run = 1;
+      while (x + run < width && grid[y][x + run] === color) run++;
+      if (!byColor.has(color)) byColor.set(color, []);
+      byColor.get(color).push(`M${x} ${y}h${run}v1h-${run}z`);
+      x += run - 1;
+    }
+  }
+  const bg = recipe.background
+    ? `  <rect width="${width}" height="${height}" fill="${recipe.background}"/>\n`
+    : '';
+  const paths = [...byColor.keys()].sort()
+    .map((color) => `  <path fill="${color}" d="${byColor.get(color).join('')}"/>`)
+    .join('\n');
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width * scale}" height="${height * scale}" shape-rendering="crispEdges">`,
+    bg + paths,
+    '</svg>',
+  ].join('\n');
+}
+
+/**
+ * Throwaway eyeball preview: every frame of one animation cycle
+ * stacked and flipped by CSS steps() — playback is presentation, the
+ * frames themselves are the derived artifacts.
+ */
+function emitPreviewHtml(recipe, { fps = 2, scale = 12 } = {}) {
+  const cycle = Math.max(1, ...(recipe.animation?.tracks || []).map((tr) => tr.values.length));
+  const frames = Array.from({ length: cycle }, (_, t) => emitPixelSvg(recipe, t, { scale }));
+  const dur = cycle / fps;
+  const layers = frames
+    .map((svg, i) => `<div class="frame" style="animation-delay:${-((cycle - i) % cycle) / fps}s">${svg}</div>`)
+    .join('\n');
+  return `<!doctype html>
+<style>
+  body { background: #16161e; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+  .stack { position: relative; }
+  .frame { position: absolute; inset: 0; animation: flash ${dur}s steps(1, end) infinite; }
+  .frame:first-child { position: relative; }
+  @keyframes flash { 0% { opacity: 1; } ${(100 / cycle).toFixed(4)}% { opacity: 0; } 100% { opacity: 0; } }
+</style>
+<div class="stack">
+${layers}
+</div>`;
+}
+
+/**
+ * philosophers stone core — a cute-alchemy match-3 as a pure reducer.
+ *
+ * Same discipline as brickster-core / doctor-pill-core: the whole game is
+ * step(state, action) → state, seeded dice carried in the state, no DOM, no
+ * clock, no Math.random. The board is a W×H grid of cells
+ * (null | { c, kind }); you SWAP two adjacent reagents, runs of 3+ of a color
+ * DISSOLVE, the column drops and REFILLS from the top, and the refill can
+ * cascade. Bigger matches PROMOTE the swapped tile into an alchemical product
+ * with an effect:
+ *   - a straight 4        → Aqua Vitae  (kind:'line', axis) — clears its row/col
+ *   - an L/T of 5         → Athanor     (kind:'area')       — bursts a 3×3
+ *   - a straight 5        → Philosopher's Stone (kind:'stone') — a rainbow bomb:
+ *                           swap it onto a reagent to transmute that whole color
+ *                           off the board.
+ *
+ * Cascade is the data model, not a special case: match → clear → gravity →
+ * top-refill → re-match, looped until still (doctor-pill's resolveBoard shape,
+ * plus refill). A promoted tile caught in a later match DETONATES, and a
+ * detonation feeds back into the same loop, so chains fall out of the loop.
+ *
+ * Invariants held here (proven in the tests):
+ *   - seed + input sequence → byte-identical board (RNG carried in state).
+ *   - the spawn board has NO pre-existing match.
+ *   - a legal move always exists — a settle that deadlocks reshuffles (seeded).
+ */
+
+const DEFAULT_W = 8;
+const DEFAULT_H = 8;
+const DEFAULT_REAGENTS = 6; // Cinnabar, Sulfur, Vitriol, Verdigris, Azurite, Amethyst
+
+const BONUS = { line: 25, area: 50, stone: 100 };
+
+// Timed mode ("Alchemist's Trial"): each level demands a higher score in a
+// shorter window. Cross the target → the clock refills at the next level's
+// (shorter) cap; let it hit zero first → you lose. Both curves are tunable.
+const levelTargetFor = (lvl) => 1000 + (lvl - 1) * 600;
+const levelTimeMsFor = (lvl) => Math.max(20, 60 - (lvl - 1) * 5) * 1000;
+
+/** mulberry32 as a pure step: rngState → [float 0..1, nextState]. */
+function rngNext(s) {
+  s = (s + 0x6d2b79f5) >>> 0;
+  let t = s;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return [((t ^ (t >>> 14)) >>> 0) / 4294967296, s];
+}
+
+const emptyGrid = (W, H) => Array.from({ length: H }, () => new Array(W).fill(null));
+const cloneGrid = (g) => g.map((row) => row.map((c) => (c ? { ...c } : null)));
+const key = ({ x, y }) => `${x},${y}`;
+const parse = (k) => k.split(',').map(Number);
+const dimsOf = (s) => ({ W: s.W, H: s.H, reagents: s.reagents });
+
+/** The color a cell matches on. Stones are colorless (they never run-match). */
+const colorOf = (cell) => (cell && cell.kind !== 'stone' ? cell.c : null);
+const isSpecial = (cell) => cell && (cell.kind === 'line' || cell.kind === 'area');
+
+const inBounds = (x, y, { W, H }) => x >= 0 && x < W && y >= 0 && y < H;
+const adjacent = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1;
+
+/** Fill an empty grid so no run of 3 exists (row-major: only left/up are set). */
+function seedFill(grid, rngState, dims) {
+  const { W, H, reagents } = dims;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const forbidden = new Set();
+      if (x >= 2 && grid[y][x - 1].c === grid[y][x - 2].c) forbidden.add(grid[y][x - 1].c);
+      if (y >= 2 && grid[y - 1][x].c === grid[y - 2][x].c) forbidden.add(grid[y - 1][x].c);
+      const allowed = [];
+      for (let c = 0; c < reagents; c++) if (!forbidden.has(c)) allowed.push(c);
+      let r;
+      [r, rngState] = rngNext(rngState);
+      grid[y][x] = { c: allowed[Math.floor(r * allowed.length)], kind: 'gem' };
+    }
+  }
+  return [grid, rngState];
+}
+
+/** Keys of every cell that sits in a run of 3+ same-color cells (row or col). */
+function matchedKeys(grid, dims) {
+  const { W, H } = dims;
+  const hits = new Set();
+  const scan = (line) => {
+    let run = [];
+    const flush = () => {
+      if (run.length >= 3) for (const k of run) hits.add(k);
+      run = [];
+    };
+    let prev = null;
+    for (const [x, y] of line) {
+      const c = colorOf(grid[y][x]);
+      if (c === null) { flush(); prev = null; continue; }
+      if (prev !== null && c !== prev) flush();
+      run.push(`${x},${y}`);
+      prev = c;
+    }
+    flush();
+  };
+  for (let y = 0; y < H; y++) scan(Array.from({ length: W }, (_, x) => [x, y]));
+  for (let x = 0; x < W; x++) scan(Array.from({ length: H }, (_, y) => [x, y]));
+  return hits;
+}
+
+/** Group matched keys into orthogonally-connected same-color components. */
+function componentsFrom(keys, grid) {
+  const set = new Set(keys);
+  const seen = new Set();
+  const comps = [];
+  for (const start of keys) {
+    if (seen.has(start)) continue;
+    const [sx, sy] = parse(start);
+    const color = colorOf(grid[sy][sx]);
+    const cells = [];
+    const stack = [start];
+    seen.add(start);
+    while (stack.length) {
+      const cur = stack.pop();
+      const [x, y] = parse(cur);
+      cells.push({ x, y });
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nk = `${x + dx},${y + dy}`;
+        if (set.has(nk) && !seen.has(nk) && colorOf(grid[y + dy]?.[x + dx]) === color) {
+          seen.add(nk);
+          stack.push(nk);
+        }
+      }
+    }
+    comps.push({ cells, color });
+  }
+  return comps;
+}
+
+/**
+ * Classify a component's shape into an alchemical product + where it mints.
+ * straight-5 → stone; a bend with both arms ≥3 → area; straight-4 → line;
+ * else plain (just clears). Mint at the swapped cell when this came from a
+ * swap; otherwise the intersection (area) or the top-left cell.
+ */
+function classify(comp, swapped) {
+  const member = new Set(comp.cells.map((c) => `${c.x},${c.y}`));
+  const has = (x, y) => member.has(`${x},${y}`);
+  const runLen = (x, y, dx, dy) => {
+    let n = 1;
+    for (let i = 1; has(x - dx * i, y - dy * i); i++) n++;
+    for (let i = 1; has(x + dx * i, y + dy * i); i++) n++;
+    return n;
+  };
+  let maxH = 0;
+  let maxV = 0;
+  let inter = null;
+  for (const { x, y } of comp.cells) {
+    const h = runLen(x, y, 1, 0);
+    const v = runLen(x, y, 0, 1);
+    if (h > maxH) maxH = h;
+    if (v > maxV) maxV = v;
+    if (h >= 3 && v >= 3 && (!inter || y < inter.y || (y === inter.y && x < inter.x))) inter = { x, y };
+  }
+
+  let kind = 'plain';
+  let axis;
+  if (maxH >= 5 || maxV >= 5) kind = 'stone';
+  else if (maxH >= 3 && maxV >= 3 && inter) kind = 'area';
+  else if (maxH >= 4 || maxV >= 4) { kind = 'line'; axis = maxH >= 4 ? 'h' : 'v'; }
+
+  let mintAt = null;
+  if (kind !== 'plain') {
+    const swappedIn = swapped.find((s) => member.has(`${s.x},${s.y}`));
+    if (swappedIn) mintAt = { x: swappedIn.x, y: swappedIn.y };
+    else if (kind === 'area') mintAt = inter;
+    else mintAt = comp.cells.reduce((a, c) => (c.y < a.y || (c.y === a.y && c.x < a.x) ? c : a));
+  }
+  return { kind, axis, mintAt, color: comp.color };
+}
+
+/** The cells a detonating special clears. gem / caught-stone clear only self. */
+function footprint(cell, x, y, { W, H }) {
+  const out = [];
+  if (cell.kind === 'line') {
+    if (cell.axis === 'h') for (let i = 0; i < W; i++) out.push(`${i},${y}`);
+    else for (let j = 0; j < H; j++) out.push(`${x},${j}`);
+  } else if (cell.kind === 'area') {
+    for (let j = y - 1; j <= y + 1; j++) {
+      for (let i = x - 1; i <= x + 1; i++) if (i >= 0 && i < W && j >= 0 && j < H) out.push(`${i},${j}`);
+    }
+  } else {
+    out.push(`${x},${y}`);
+  }
+  return out;
+}
+
+/** Grow `clear` by chain-detonating any line/area tiles caught inside it. */
+function expandDetonations(grid, clear, protectedSet, dims) {
+  const queue = [];
+  for (const k of clear) {
+    const [x, y] = parse(k);
+    if (isSpecial(grid[y][x])) queue.push(k);
+  }
+  const done = new Set();
+  while (queue.length) {
+    const k = queue.pop();
+    if (done.has(k)) continue;
+    done.add(k);
+    const [x, y] = parse(k);
+    const cell = grid[y][x];
+    if (!cell) continue;
+    for (const fk of footprint(cell, x, y, dims)) {
+      if (protectedSet.has(fk) || clear.has(fk)) continue;
+      clear.add(fk);
+      const [fx, fy] = parse(fk);
+      if (isSpecial(grid[fy][fx])) queue.push(fk);
+    }
+  }
+}
+
+/** Drop every column to the floor and refill the top from the seeded stream. */
+function gravityRefill(grid, rngState, dims) {
+  const { W, H, reagents } = dims;
+  const g = emptyGrid(W, H);
+  for (let x = 0; x < W; x++) {
+    let y = H - 1;
+    for (let sy = H - 1; sy >= 0; sy--) if (grid[sy][x]) g[y--][x] = grid[sy][x];
+    while (y >= 0) {
+      let r;
+      [r, rngState] = rngNext(rngState);
+      g[y--][x] = { c: Math.floor(r * reagents), kind: 'gem' };
+    }
+  }
+  return [g, rngState];
+}
+
+/**
+ * The cascade engine. Resolve a board to a settled state: repeatedly find
+ * matches (or consume a seeded first-pass clear from a stone), promote, clear,
+ * detonate, drop, refill — until nothing matches. Returns settled facts + a
+ * per-pass trace (chain depth, cells cleared, products minted).
+ */
+function resolve(grid0, rngState, score, stones, dims, { seedClear = null, swapped = [] } = {}) {
+  let grid = grid0;
+  let chain = 0;
+  const trace = [];
+  // Presentational frames the shell replays to animate the cascade: frame 0 is
+  // the just-swapped board, then per pass a "holes" frame (matched cells popped,
+  // products minted, nothing fallen yet) and a "settled" frame (dropped + refilled).
+  const frames = [{ grid: cloneGrid(grid), score }];
+  let pending = seedClear;
+  for (;;) {
+    let clear;
+    let mints;
+    let protectedSet;
+    if (pending) {
+      clear = pending;
+      mints = [];
+      protectedSet = new Set();
+      pending = null;
+    } else {
+      const keys = matchedKeys(grid, dims);
+      if (!keys.size) break;
+      mints = [];
+      protectedSet = new Set();
+      for (const comp of componentsFrom(keys, grid)) {
+        const cls = classify(comp, swapped);
+        if (cls.kind !== 'plain') { mints.push(cls); protectedSet.add(key(cls.mintAt)); }
+      }
+      clear = new Set(keys);
+      for (const m of mints) clear.delete(key(m.mintAt));
+    }
+
+    expandDetonations(grid, clear, protectedSet, dims);
+
+    score += clear.size * 10 * (chain + 1);
+    for (const m of mints) {
+      score += BONUS[m.kind] || 0;
+      if (m.kind === 'stone') stones++;
+    }
+    for (const k of clear) { const [x, y] = parse(k); grid[y][x] = null; }
+    for (const m of mints) {
+      grid[m.mintAt.y][m.mintAt.x] = m.axis
+        ? { c: m.color, kind: m.kind, axis: m.axis }
+        : { c: m.color, kind: m.kind };
+    }
+    frames.push({ grid: cloneGrid(grid), score }); // the pop: holes + minted products, pre-gravity
+    [grid, rngState] = gravityRefill(grid, rngState, dims);
+    frames.push({ grid: cloneGrid(grid), score }); // the fall: dropped + refilled
+    trace.push({ chain, cleared: clear.size, mints: mints.map((m) => m.kind) });
+    swapped = [];
+    chain++;
+  }
+  return { grid, rngState, score, stones, chain, trace, frames };
+}
+
+/** Is there any legal swap (or a stone) on this board? */
+function hasValidMove(grid, dims) {
+  const { W, H } = dims;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (grid[y][x] && grid[y][x].kind === 'stone') return true;
+      for (const [dx, dy] of [[1, 0], [0, 1]]) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx >= W || ny >= H) continue;
+        const t = grid[y][x];
+        grid[y][x] = grid[ny][nx];
+        grid[ny][nx] = t;
+        const move = matchedKeys(grid, dims).size > 0;
+        grid[ny][nx] = grid[y][x];
+        grid[y][x] = t;
+        if (move) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Deterministically shuffle the current tiles into a match-free, playable board. */
+function reshuffle(grid, rngState, dims) {
+  const { W, H } = dims;
+  const cells = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (grid[y][x]) cells.push(grid[y][x]);
+  for (let tries = 0; tries < 60; tries++) {
+    const arr = cells.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+      let r;
+      [r, rngState] = rngNext(rngState);
+      const j = Math.floor(r * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    const g = emptyGrid(W, H);
+    let k = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) g[y][x] = arr[k++];
+    if (!matchedKeys(g, dims).size && hasValidMove(g, dims)) return [g, rngState];
+  }
+  // Fallback: a fresh match-free board (drops the multiset, guarantees playability).
+  for (let tries = 0; tries < 20; tries++) {
+    let g;
+    [g, rngState] = seedFill(emptyGrid(W, H), rngState, dims);
+    if (hasValidMove(g, dims)) return [g, rngState];
+  }
+  return seedFill(emptyGrid(W, H), rngState, dims);
+}
+
+/** Timed mode: crossing the level's target advances to a shorter, harder level. */
+function advanceLevels(s) {
+  let { level, target, levelStartScore, timeLeft } = s;
+  while (s.score - levelStartScore >= target) {
+    levelStartScore += target;
+    level += 1;
+    target = levelTargetFor(level);
+    timeLeft = levelTimeMsFor(level); // the clock refills, shorter each level
+  }
+  return { ...s, level, target, levelStartScore, timeLeft, timeCap: levelTimeMsFor(level) };
+}
+
+/** Fold a resolved cascade back into the game state, reshuffling on deadlock. */
+function finish(state, r, dims) {
+  let { grid, rngState } = r;
+  let frames = r.frames;
+  if (!hasValidMove(grid, dims)) {
+    [grid, rngState] = reshuffle(grid, rngState, dims);
+    frames = [...frames, { grid: cloneGrid(grid), score: r.score }]; // land the anim on the reshuffled board
+  }
+  const next = {
+    ...state,
+    grid,
+    rngState,
+    score: r.score,
+    stones: r.stones,
+    chain: r.chain,
+    moves: state.moves + 1,
+    sel: null,
+    lastTrace: r.trace,
+    cascade: frames,
+  };
+  return state.mode === 'timed' && !state.over ? advanceLevels(next) : next;
+}
+
+/** Timed mode only: burn `dt` ms off the clock; hitting zero is a loss. */
+function tick(state, dt) {
+  if (state.mode !== 'timed' || state.over || !(dt > 0)) return state;
+  const timeLeft = state.timeLeft - dt;
+  return timeLeft <= 0
+    ? { ...state, timeLeft: 0, over: true, cascade: [] }
+    : { ...state, timeLeft, cascade: [] };
+}
+
+/** Swap the stone onto a reagent: transmute that whole color (or clear all). */
+function stoneSwap(state, a, b, ca, cb, dims) {
+  const grid = cloneGrid(state.grid);
+  const clear = new Set();
+  if (ca.kind === 'stone' && cb.kind === 'stone') {
+    for (let y = 0; y < dims.H; y++) for (let x = 0; x < dims.W; x++) clear.add(`${x},${y}`);
+  } else {
+    const stoneAt = ca.kind === 'stone' ? a : b;
+    const oc = ca.kind === 'stone' ? cb.c : ca.c;
+    clear.add(`${stoneAt.x},${stoneAt.y}`);
+    for (let y = 0; y < dims.H; y++) {
+      for (let x = 0; x < dims.W; x++) {
+        const c = grid[y][x];
+        if (c && c.kind !== 'stone' && c.c === oc) clear.add(`${x},${y}`);
+      }
+    }
+  }
+  return finish(state, resolve(grid, state.rngState, state.score, state.stones, dims, { seedClear: clear }), dims);
+}
+
+/** Try a swap. Reverts (returns the same state) if it makes no match. */
+function swap(state, a, b) {
+  const dims = dimsOf(state);
+  if (!a || !b || !inBounds(a.x, a.y, dims) || !inBounds(b.x, b.y, dims) || !adjacent(a, b)) return state;
+  const ca = state.grid[a.y][a.x];
+  const cb = state.grid[b.y][b.x];
+  if (!ca || !cb) return state;
+  if (ca.kind === 'stone' || cb.kind === 'stone') return stoneSwap(state, a, b, ca, cb, dims);
+  const grid = cloneGrid(state.grid);
+  grid[a.y][a.x] = cb;
+  grid[b.y][b.x] = ca;
+  if (!matchedKeys(grid, dims).size) return state; // no match → the swap reverts
+  return finish(state, resolve(grid, state.rngState, state.score, state.stones, dims, { swapped: [a, b] }), dims);
+}
+
+/** Tap-to-select: first tap arms a cell, an adjacent second tap swaps. */
+function handleSelect(state, x, y) {
+  const dims = dimsOf(state);
+  if (!inBounds(x, y, dims) || !state.grid[y][x]) return state;
+  if (!state.sel) return { ...state, sel: { x, y }, cascade: [] };
+  if (state.sel.x === x && state.sel.y === y) return { ...state, sel: null, cascade: [] };
+  if (adjacent(state.sel, { x, y })) return swap({ ...state, sel: null }, state.sel, { x, y });
+  return { ...state, sel: { x, y }, cascade: [] };
+}
+
+function newGame(seed, opts = {}) {
+  const W = opts.W || DEFAULT_W;
+  const H = opts.H || DEFAULT_H;
+  const reagents = opts.reagents || DEFAULT_REAGENTS;
+  const mode = opts.mode === 'timed' ? 'timed' : 'free';
+  const dims = { W, H, reagents };
+  let rngState = seed >>> 0;
+  let grid;
+  [grid, rngState] = seedFill(emptyGrid(W, H), rngState, dims);
+  if (!hasValidMove(grid, dims)) [grid, rngState] = reshuffle(grid, rngState, dims);
+  const base = { seed: seed >>> 0, rngState, W, H, reagents, mode, grid, sel: null, score: 0, moves: 0, chain: 0, stones: 0, over: false, lastTrace: [], cascade: [] };
+  if (mode === 'timed') {
+    const cap = levelTimeMsFor(1);
+    return { ...base, level: 1, target: levelTargetFor(1), levelStartScore: 0, timeCap: cap, timeLeft: cap };
+  }
+  return { ...base, level: null, target: null, levelStartScore: null, timeCap: null, timeLeft: null };
+}
+
+/**
+ * The reducer. Actions:
+ *   { type:'swap', a:{x,y}, b:{x,y} } · { type:'select', x, y } ·
+ *   { type:'tick', dt } (timed mode: burn dt ms off the clock) · 'restart'.
+ */
+function step(state, action) {
+  const type = typeof action === 'string' ? action : action?.type;
+  if (type === 'restart') return newGame((state.seed + 1) >>> 0, { ...dimsOf(state), mode: state.mode });
+  if (type === 'tick') return tick(state, action?.dt || 0);
+  if (state.over) return state;
+  switch (type) {
+    case 'select': return handleSelect(state, action.x, action.y);
+    case 'swap': return swap(state, action.a, action.b);
+    default: return state;
+  }
+}
+
+/**
+ * Test helper: build a full board from rows of digit chars (each digit a
+ * reagent color; a full board, no specials). Specials are set by the caller
+ * afterwards. Bypasses the spawn move-check so authored boards are preserved.
+ */
+function fromRows(rows, opts = {}) {
+  const H = rows.length;
+  const W = rows[0].length;
+  const reagents = opts.reagents || DEFAULT_REAGENTS;
+  const grid = rows.map((row) => row.split('').map((ch) => ({ c: Number(ch), kind: 'gem' })));
+  return { seed: opts.seed ?? 1, rngState: (opts.seed ?? 1) >>> 0, W, H, reagents, mode: 'free', grid, sel: null, score: 0, moves: 0, chain: 0, stones: 0, over: false, lastTrace: [], cascade: [], level: null, target: null, levelStartScore: null, timeCap: null, timeLeft: null };
+}
+
+/**
+ * philosophers stone skin — raster = world, overlay = communication.
+ *
+ * The board is a tile lattice: one 16×16 beveled gem per cell, palette-swapped
+ * across the six reagents, with distinct marks for the three alchemical
+ * products (Aqua Vitae line, Athanor area, the Philosopher's Stone). The gem
+ * shape is generated once (a lit round gem, top-left highlight) and reused for
+ * every reagent + product — the doctor-pill "one cells array × N palettes" move.
+ * Score / moves / Stones / the reagent legend live in the OVERLAY, a pure
+ * view-model (resolveOverlay) rendered as real text.
+ *
+ * Register note: the cabinet is labelled '32bit' (its era), but the SVG raster
+ * engine (pixelizer.js) tops out at the 16-bit budget — 15 colors + transparent
+ * per tile. Each gem carries its own 6-shade ramp, so a 6-reagent board shows
+ * 30-40 colors at once: SNES-grade, well past the NES 3-color register. This is
+ * exactly neon-gp's posture (32bit label, 16bit rasters underneath).
+ */
+
+
+const TILE = 16;
+
+// Six reagent ramps (dark rim → gleam), cute-alchemy hues.
+const REAGENTS = [
+  ['#5c1414', '#8f1f1f', '#c8342f', '#e8564a', '#f59182', '#ffd9cf'], // 0 Cinnabar
+  ['#5c4a08', '#8f7412', '#d0a41c', '#e8c840', '#f5e58a', '#fff8d0'], // 1 Sulfur
+  ['#08484a', '#0f6f72', '#17a0a4', '#2fcbc8', '#7ce6e0', '#d6fbf6'], // 2 Vitriol
+  ['#0c4a1e', '#14702f', '#1fa047', '#33c866', '#7ae69a', '#d6f8e2'], // 3 Verdigris
+  ['#141a5c', '#1f2f8f', '#2f4fc8', '#4a6fe8', '#8aa2f5', '#d0d9ff'], // 4 Azurite
+  ['#3a1150', '#5c1f7f', '#8a2fb8', '#b04ae0', '#d18af5', '#f0d6ff'], // 5 Amethyst
+];
+const REAGENT_NAMES = ['Cinnabar', 'Sulfur', 'Vitriol', 'Verdigris', 'Azurite', 'Amethyst'];
+const STONE_PALETTE = ['#5c0c14', '#a81f1f', '#e0342f', '#f5a03a', '#ffd066', '#fff2c0']; // rubedo red→gold
+const FLASH = '#fff6c0'; // the product mark colour (palette index 7 on line/area tiles)
+
+/** A lit round gem as shade indices 1(rim)..6(gleam); '.' outside the disc. */
+function gemField() {
+  const R = 7.7;
+  const cx = 7.5;
+  const cy = 7.5;
+  const rows = [];
+  for (let y = 0; y < TILE; y++) {
+    let row = '';
+    for (let x = 0; x < TILE; x++) {
+      const dx = x - cx;
+      const dy = y - cy;
+      const d = Math.hypot(dx, dy);
+      if (d > R) { row += '.'; continue; }
+      if (d > R - 1.05) { row += '1'; continue; }
+      const lit = -(dx + dy) / (R * 1.15); // top-left brightest
+      row += String(lit > 0.6 ? 6 : lit > 0.28 ? 5 : lit > -0.05 ? 4 : lit > -0.42 ? 3 : 2);
+    }
+    rows.push(row);
+  }
+  const set = (x, y, v) => { if (rows[y][x] !== '.') rows[y] = rows[y].slice(0, x) + v + rows[y].slice(x + 1); };
+  set(5, 4, '6'); set(6, 4, '6'); set(5, 5, '6'); set(4, 5, '6'); // crisp gleam
+  return rows;
+}
+const GEM = gemField();
+
+const stamp = (base, on, ch) => base.map((row, y) =>
+  [...row].map((c, x) => (c !== '.' && on(x, y) ? ch : c)).join(''));
+
+// Aqua Vitae: a bright bar across the middle (its clearing axis).
+const withBar = (axis) => stamp(GEM, (x, y) => (axis === 'h' ? y === 7 || y === 8 : x === 7 || x === 8), '7');
+// Athanor: a bright diamond core (the furnace).
+const withCore = () => stamp(GEM, (x, y) => Math.abs(x - 7.5) + Math.abs(y - 7.5) <= 3, '7');
+// The Stone: a four-point sparkle in gleam along the centre cross.
+const withSparkle = () => stamp(GEM, (x, y) => (x >= 6 && x <= 9 && (y === 7 || y === 8)) || (y >= 6 && y <= 9 && (x === 7 || x === 8)), '6');
+
+const raster = (palette, cells) => ({ size: [TILE, TILE], palette, cells });
+
+// Build the tile bank + legend + a (kind,color,axis) → legend-char lookup.
+const BANK = {};
+const LEGEND = {};
+let nextCh = 0x61; // 'a'
+const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const claim = (id, tile) => { const ch = CHARS[nextCh - 0x61]; nextCh++; BANK[id] = tile; LEGEND[ch] = id; return ch; };
+
+const gemCh = [];
+const barHCh = [];
+const barVCh = [];
+const coreCh = [];
+for (let r = 0; r < REAGENTS.length; r++) {
+  gemCh[r] = claim(`gem-${r}`, raster(REAGENTS[r], GEM));
+  barHCh[r] = claim(`lh-${r}`, raster([...REAGENTS[r], FLASH], withBar('h')));
+  barVCh[r] = claim(`lv-${r}`, raster([...REAGENTS[r], FLASH], withBar('v')));
+  coreCh[r] = claim(`ar-${r}`, raster([...REAGENTS[r], FLASH], withCore()));
+}
+const stoneCh = claim('stone', raster(STONE_PALETTE, withSparkle()));
+
+const SEL_SPRITE = raster(['#fff2a0'], [
+  '1111111111111111',
+  '1..............1',
+  '1..............1',
+  '1..............1',
+  '1..............1',
+  '1..............1',
+  '1..............1',
+  '1..............1',
+  '1..............1',
+  '1..............1',
+  '1..............1',
+  '1..............1',
+  '1..............1',
+  '1..............1',
+  '1..............1',
+  '1111111111111111',
+]);
+
+const cellChar = (cell) => {
+  if (!cell) return '.';
+  if (cell.kind === 'stone') return stoneCh;
+  if (cell.kind === 'line') return cell.axis === 'v' ? barVCh[cell.c] : barHCh[cell.c];
+  if (cell.kind === 'area') return coreCh[cell.c];
+  return gemCh[cell.c];
+};
+
+const tileIdOf = (cell) => (cell.kind === 'stone' ? 'stone'
+  : cell.kind === 'line' ? `l${cell.axis === 'v' ? 'v' : 'h'}-${cell.c}`
+    : cell.kind === 'area' ? `ar-${cell.c}`
+      : `gem-${cell.c}`);
+
+/** One cell as its own tiny SVG sprite — the shell's per-gem animation layer draws these. */
+function renderCellSvg(cell, scale = 4) {
+  if (!cell) return '';
+  return emitPixelSvg({
+    kind: 'pixel-map', register: '16bit', size: [TILE, TILE], background: null,
+    tiles: { tileSize: [TILE, TILE], bank: { s: BANK[tileIdOf(cell)] }, legend: { a: 's' }, rows: ['a'] },
+    sprites: {}, placements: [],
+  }, 0, { scale });
+}
+
+/** Pure state → raster recipe: the gem board, plus the armed-cell frame. */
+function buildWorldRecipe(state) {
+  const rows = state.grid.map((row) => row.map(cellChar).join(''));
+  const placements = state.sel
+    ? [{ id: 'sel', sprite: 'sel', cell: [state.sel.x * TILE, state.sel.y * TILE] }]
+    : [];
+  return {
+    kind: 'pixel-map',
+    register: '16bit',
+    size: [state.W * TILE, state.H * TILE],
+    background: '#161022',
+    tiles: { tileSize: [TILE, TILE], bank: BANK, legend: LEGEND, rows },
+    sprites: { sel: SEL_SPRITE },
+    placements,
+  };
+}
+
+const renderWorldSvg = (state, scale = 3) => emitPixelSvg(buildWorldRecipe(state), 0, { scale });
+
+/** The communication layer as a pure view-model — no pixels, just facts. */
+function resolveOverlay(state) {
+  const timed = state.mode === 'timed';
+  return {
+    title: "PHILOSOPHER'S STONE",
+    mode: state.mode,
+    score: String(Math.min(state.score, 9999999)).padStart(7, '0'),
+    moves: state.moves,
+    stones: state.stones,
+    chain: (state.lastTrace || []).length,
+    level: state.level,
+    target: state.target,
+    progress: timed ? Math.max(0, state.score - state.levelStartScore) : 0,
+    timeSec: timed ? Math.ceil(Math.max(0, state.timeLeft) / 1000) : null,
+    timeFrac: timed ? Math.max(0, Math.min(1, state.timeLeft / state.timeCap)) : 0,
+    status: state.over ? 'over' : 'playing',
+    message: state.over ? "TIME'S UP" : null,
+  };
+}
+
+const FONT_STACK = "'SF Mono', Menlo, Consolas, monospace";
+{ REAGENTS, REAGENT_NAMES };
+
+/** Both layers in one SVG: the gem world + a real-text stat panel + legend. */
+function emitComposedSvg(state, { scale = 3 } = {}) {
+  const o = resolveOverlay(state);
+  const F = JSON.stringify(FONT_STACK);
+  const worldW = state.W * TILE * scale;
+  const worldH = state.H * TILE * scale;
+  const panelW = 224;
+  const W = 16 + worldW + panelW + 16;
+  const H = Math.max(worldH + 24, 400);
+  const px = 16 + worldW + 28;
+  const stat = (label, value, y, color = '#f2eefb') => `
+  <text x="${px}" y="${y}" font-family=${F} font-size="12" letter-spacing="3" fill="#7e6f96">${label}</text>
+  <text x="${px}" y="${y + 24}" font-family=${F} font-size="22" fill="${color}">${value}</text>`;
+
+  let panel = `<text x="${px}" y="38" font-family=${F} font-size="14" letter-spacing="2" fill="#c9a227">${o.title}</text>`;
+  let y = 76;
+  if (o.mode === 'timed') {
+    const barW = 168;
+    const barColor = o.timeFrac > 0.5 ? '#33c866' : o.timeFrac > 0.25 ? '#e8c840' : '#e8564a';
+    panel += stat('LEVEL', o.level, y); y += 56;
+    panel += `
+  <text x="${px}" y="${y}" font-family=${F} font-size="12" letter-spacing="3" fill="#7e6f96">TIME</text>
+  <text x="${px + barW}" y="${y}" text-anchor="end" font-family=${F} font-size="12" fill="${barColor}">${o.timeSec}s</text>
+  <rect x="${px}" y="${y + 8}" width="${barW}" height="10" rx="5" fill="#241a30"/>
+  <rect x="${px}" y="${y + 8}" width="${Math.round(barW * o.timeFrac)}" height="10" rx="5" fill="${barColor}"/>`;
+    y += 46;
+    panel += stat('SCORE', o.score, y); y += 56;
+    panel += stat('TARGET', `${o.progress} / ${o.target}`, y); y += 56;
+    panel += stat('STONES', o.stones, y); y += 48;
+  } else {
+    panel += stat('SCORE', o.score, y); y += 56;
+    panel += stat('MOVES', o.moves, y); y += 56;
+    panel += stat('STONES', o.stones, y); y += 48;
+  }
+  const legend = REAGENT_NAMES.map((name, i) => `
+  <rect x="${px}" y="${y + i * 16}" width="10" height="10" rx="2" fill="${REAGENTS[i][3]}"/>
+  <text x="${px + 18}" y="${y + 9 + i * 16}" font-family=${F} font-size="11" fill="#8a7ea6">${name}</text>`).join('');
+  const world = renderWorldSvg(state, scale).replace('<svg ', '<svg x="16" y="12" ');
+  const msg = o.message ? `
+  <rect x="16" y="${H / 2 - 30}" width="${worldW}" height="60" fill="#0c0812" opacity="0.92"/>
+  <text x="${16 + worldW / 2}" y="${H / 2 + 6}" text-anchor="middle" font-family=${F} font-size="20" fill="#e8564a">${o.message} · reached level ${o.level}</text>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+  <rect width="${W}" height="${H}" fill="#120c1c"/>
+  ${world}
+  ${panel}
+  ${legend}
+  ${msg}
+</svg>`;
+}
+
+
+const KERNEL = (function buildBeatsKernel() {
+    // ── seeded PRNG — the only randomness in the substrate's audio ─────────────
+    function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function() {
+            a |= 0;
+            a = a + 0x6D2B79F5 | 0;
+            let t = Math.imul(a ^ a >>> 15, 1 | a);
+            t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+            return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        };
+    }
+    // fold (seed, n) into a fresh 32-bit seed — the per-bar reseed.
+    function hashSeed(seed, n) {
+        let h = seed >>> 0 ^ 0x9E3779B9;
+        h = Math.imul(h ^ n >>> 0, 0x85EBCA6B);
+        h = Math.imul(h ^ h >>> 13, 0xC2B2AE35);
+        return (h ^ h >>> 16) >>> 0;
+    }
+    // ── note + time math ────────────────────────────────────────────────────────
+    const SEMI = {
+        C: 0,
+        D: 2,
+        E: 4,
+        F: 5,
+        G: 7,
+        A: 9,
+        B: 11
+    };
+    function noteHz(name) {
+        if (typeof name === 'number') return name;
+        const m = /^([A-Ga-g])([#b]?)(-?\d+)$/.exec(String(name).trim());
+        if (!m) throw new Error('beats: bad note name "' + name + '" (expected e.g. "A4", "Bb1", "F#3")');
+        let semi = SEMI[m[1].toUpperCase()];
+        if (m[2] === '#') semi += 1;
+        if (m[2] === 'b') semi -= 1;
+        const midi = (parseInt(m[3], 10) + 1) * 12 + semi;
+        return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+    // 'bar:beat:sixteenth' (4/4) → seconds at bpm. Bare numbers are beats.
+    function timeToSeconds(t, bpm) {
+        const beat = 60 / bpm;
+        if (typeof t === 'number') return t * beat;
+        const parts = String(t).split(':').map(Number);
+        if (parts.some((p)=>!isFinite(p))) throw new Error('beats: bad time "' + t + '" (expected "bar:beat:sixteenth")');
+        const [bar = 0, b = 0, s = 0] = parts;
+        return (bar * 4 + b + s / 4) * beat;
+    }
+    function barSeconds(bpm) {
+        return 60 / bpm * 4;
+    }
+    // fx time: seconds (number) or a note fraction of a 4/4 whole note at bpm —
+    // '3/16' is the dotted-eighth dub delay, in the pocket at ANY tempo (B5.0).
+    function fxTimeSeconds(time, bpm, fallback) {
+        if (time == null) return fallback;
+        if (typeof time === 'number' && isFinite(time)) return time;
+        const m = /^(\d+)\s*\/\s*(\d+)$/.exec(String(time).trim());
+        if (!m || !Number(m[2])) throw new Error('beats: bad fx time "' + time + '" (seconds, or a note fraction like "3/16")');
+        return Number(m[1]) / Number(m[2]) * (240 / bpm);
+    }
+    // swing: odd eighth positions land late by swing × (a third of an eighth).
+    function swungEighth(i, bpm, swing) {
+        const eighth = 60 / bpm / 2;
+        return i * eighth + (i % 2 === 1 ? (swing || 0) * eighth * (2 / 3) : 0);
+    }
+    // tone macro (B5.2): [0,1] → low-pass cutoff, exponential 120Hz → 18kHz.
+    // 1 ≈ open (the null position), 0 = rolled all the way down. Pure, so the
+    // offline render and the live transport map a stored tone identically.
+    function toneFreq(v) {
+        return 120 * Math.pow(150, Math.max(0, Math.min(1, v == null ? 1 : v)));
+    }
+    // ── ambient scheduling: one bar of events, pure in (recipe, barIndex) ───────
+    // Returns [{ t, channel, notes, dur, vel }] with t in seconds from bar start.
+    // The rng is re-seeded from (recipe.seed, barIndex): bars are independent and
+    // the whole performance replays exactly for the same recipe + seed.
+    function ambientBarEvents(recipe, barIndex) {
+        const bpm = recipe.bpm, swing = recipe.swing || 0;
+        const rng = mulberry32(hashSeed(recipe.seed || 1, barIndex));
+        const bar = barSeconds(bpm);
+        const prog = recipe.progression || [];
+        const step = prog.length ? prog[barIndex % prog.length] : null;
+        const out = [];
+        for (const ch of recipe.channels || []){
+            const role = ch.role;
+            if (role === 'harmony' && step) {
+                out.push({
+                    t: 0,
+                    channel: ch.name,
+                    notes: step.chord.slice(),
+                    dur: bar,
+                    vel: 0.8
+                });
+            } else if (role === 'roots' && step) {
+                out.push({
+                    t: 0,
+                    channel: ch.name,
+                    notes: [
+                        step.root
+                    ],
+                    dur: bar * 0.72,
+                    vel: 0.9
+                });
+                out.push({
+                    t: timeToSeconds('0:2:2', bpm),
+                    channel: ch.name,
+                    notes: [
+                        step.root
+                    ],
+                    dur: 60 / bpm / 2,
+                    vel: 0.6
+                });
+            } else if (role === 'melody' && ch.sequence && Array.isArray(ch.sequence.table) && ch.sequence.table.length) {
+                const seq = ch.sequence;
+                const table = seq.table;
+                const gate = seq.gate == null ? 0.7 : seq.gate;
+                // random-walk start point derived from the bar's own rng — bars stay independent.
+                let idx = Math.floor(rng() * table.length);
+                for(let i = 0; i < 8; i++){
+                    const stepDir = rng() < 0.5 ? -1 : 1; // walk before gating so the
+                    idx = Math.min(table.length - 1, Math.max(0, idx + stepDir)); // contour survives rests
+                    const roll = rng();
+                    const vel = 0.35 + rng() * 0.4;
+                    if (roll > gate) continue; // probability gate = rests
+                    out.push({
+                        t: swungEighth(i, bpm, swing),
+                        channel: ch.name,
+                        notes: [
+                            table[idx]
+                        ],
+                        dur: 60 / bpm / 4,
+                        vel
+                    });
+                }
+            } else if (role === 'pulse' && Array.isArray(ch.steps)) {
+                const jitter = ch.dropout == null ? 0 : ch.dropout; // hat-style humanizing dropout
+                for(let i = 0; i < 16; i++){
+                    const v = ch.steps[i % ch.steps.length];
+                    if (!v) continue;
+                    if (jitter && rng() < jitter) continue;
+                    const sixteenth = 60 / bpm / 4;
+                    const t = i * sixteenth + (i % 2 === 1 ? (swing || 0) * sixteenth * (2 / 3) : 0);
+                    out.push({
+                        t,
+                        channel: ch.name,
+                        notes: [
+                            ch.note || 'C1'
+                        ],
+                        dur: sixteenth,
+                        vel: v === true ? 0.9 : v
+                    });
+                }
+            }
+        }
+        out.sort((a, b)=>a.t - b.t || (a.channel < b.channel ? -1 : 1));
+        return out;
+    }
+    // ── composition: flatten explicit parts to one sorted event list ────────────
+    // Returns { events: [{ t, channel, notes, dur, vel }], duration }.
+    // Swing (B5.0): events landing EXACTLY on an offbeat sixteenth are delayed by
+    // swing × sixteenth × 2/3 — the same feel model as the pulse channel. Events
+    // off the sixteenth grid are the author's own micro-timing and stay put.
+    function compositionEvents(recipe) {
+        const bpm = recipe.bpm;
+        const swing = recipe.swing || 0;
+        const sixteenth = 60 / bpm / 4;
+        const events = [];
+        let end = 0;
+        for (const part of recipe.parts || []){
+            for (const ev of part.events || []){
+                const [at, notes, dur, vel] = ev;
+                let t = timeToSeconds(at, bpm);
+                if (swing) {
+                    const pos = t / sixteenth;
+                    const idx = Math.round(pos);
+                    if (Math.abs(pos - idx) < 1e-6 && idx % 2 === 1) t += swing * sixteenth * (2 / 3);
+                }
+                const d = dur == null ? 60 / bpm : timeToSeconds(dur, bpm);
+                events.push({
+                    t,
+                    channel: part.name,
+                    notes: Array.isArray(notes) ? notes.slice() : [
+                        notes
+                    ],
+                    dur: d,
+                    vel: vel == null ? 0.8 : vel
+                });
+                if (t + d > end) end = t + d;
+            }
+        }
+        events.sort((a, b)=>a.t - b.t || (a.channel < b.channel ? -1 : 1));
+        return {
+            events,
+            duration: end
+        };
+    }
+    // ── performance feel: the anti-MIDI layer ───────────────────────────────────
+    // Per-note micro-variation derived deterministically from (seed, eventIndex,
+    // noteIndex) — so a chord is a strum (notes fanned across `strum` seconds, not
+    // fired on one tick) and no two notes are byte-identical (timing/velocity/timbre
+    // jitter). Pure and seeded → the whole humanized performance still replays
+    // exactly. feel = { strum, strumUp, strumAlternate, jitterTime, jitterVel,
+    // jitterTimbre }; all default to 0 (a null feel is a perfectly quantized part).
+    function noteFeel(feel, seed, evIndex, noteIndex, noteCount) {
+        const f = feel || {};
+        const count = noteCount || 1;
+        const rng = mulberry32(hashSeed(seed || 1, (evIndex + 1) * 131 + noteIndex * 17 >>> 0));
+        let up = !!f.strumUp;
+        if (f.strumAlternate && evIndex % 2 === 1) up = !up; // down/up alternation
+        const dir = up ? count - 1 - noteIndex : noteIndex;
+        const strum = (f.strum || 0) * dir * (0.8 + rng() * 0.4); // humanized spacing
+        const jitterT = (f.jitterTime || 0) * (rng() * 2 - 1);
+        const velScale = 1 + (f.jitterVel || 0) * (rng() * 2 - 1);
+        const pluck = (f.jitterTimbre || 0) * (rng() * 2 - 1);
+        return {
+            timeOffset: strum + jitterT,
+            velScale,
+            pluck
+        };
+    }
+    // ── pattern: tracks × sixteenth masks → one loop of events (B5.1) ───────────
+    // The groove-instrument kind (Night Bus spike). Pure in (recipe): no dice.
+    // Each track: mask[i] = velocity (0 = rest, true = 0.9), wrapping if shorter
+    // than recipe.steps; notes[i] is an optional per-step contour (wraps too,
+    // falls back to track.note) so any active step stays musical. Swing: odd
+    // sixteenths land late by swing × sixteenth × 2/3 — the pulse-channel model.
+    // Returns { events: [{ t, channel, notes, dur, vel }], duration }; the
+    // transport loops the pattern (a pattern has no end by construction).
+    // ── harmony bus: derive a chord-following track's notes at a step (B7) ───────
+    // A chordVoice track ignores its note contour and instead READS the shared
+    // progression's chord for this step, so many instruments follow one chord chart.
+    // Modes: chord/strum/block = the whole chord (feel strums it); arp = one note
+    // walking up the chord by step; root = the chord's lowest note (basslines).
+    function chordVoiceNotes(mode, chord, step) {
+        if (!chord || !chord.length) return [];
+        if (mode === 'arp') return [
+            chord[step % chord.length]
+        ];
+        if (mode === 'root') return [
+            chord[0]
+        ];
+        if (mode === 'upper') return chord.length > 1 ? chord.slice(1) : chord.slice(); // chord minus root — harmony over a separate bass
+        return chord.slice(); // 'chord' | 'strum' | 'block' | true
+    }
+    function patternEvents(recipe) {
+        const bpm = recipe.bpm, swing = recipe.swing || 0;
+        const sixteenth = 60 / bpm / 4;
+        const N = recipe.steps || 32;
+        const chords = recipe.chords || {};
+        const prog = Array.isArray(recipe.progression) ? recipe.progression : [];
+        const events = [];
+        for (const tr of recipe.tracks || []){
+            const mask = Array.isArray(tr.mask) ? tr.mask : [];
+            if (!mask.length) continue;
+            for(let i = 0; i < N; i++){
+                const v = mask[i % mask.length];
+                if (!v) continue;
+                const t = i * sixteenth + (i % 2 === 1 ? swing * sixteenth * (2 / 3) : 0);
+                let notes;
+                if (tr.chordVoice && prog.length) {
+                    // harmony bus: notes come from the shared progression, not tr.notes.
+                    notes = chordVoiceNotes(tr.chordVoice, chords[prog[i % prog.length]], i);
+                    if (!notes.length) continue; // no chord assigned here → rest
+                } else {
+                    // a contour entry is one note or an array (a chord — the garage stab).
+                    const entry = Array.isArray(tr.notes) && tr.notes.length ? tr.notes[i % tr.notes.length] : tr.note || 'C3';
+                    notes = Array.isArray(entry) ? entry.slice() : [
+                        entry
+                    ];
+                }
+                events.push({
+                    t,
+                    channel: tr.name,
+                    notes,
+                    dur: sixteenth,
+                    vel: v === true ? 0.9 : v
+                });
+            }
+        }
+        events.sort((a, b)=>a.t - b.t || (a.channel < b.channel ? -1 : 1));
+        return {
+            events,
+            duration: N * sixteenth
+        };
+    }
+    // ── gestures: the chiptune foley vocabulary (beats.plan.md) ─────────────────
+    // A cue is a list of gestures; gesturePlan lowers one gesture to primitive ops
+    // [{ at, kind, ... }] — pure, so the foley choreography is unit-testable.
+    //   sweep   — pitch ramp: { wave?, from, to, dur?, vol? }
+    //   flutter — pitch-table loop at rateHz with tiered table swaps over hold time:
+    //             { rateHz?, hold?, tiers: [{ at, table }], wave?, vol?, jitter?, seed? }
+    //             jitter (0..1) wobbles each retrigger's timing and pitch (seeded) —
+    //             0 is the machine-gun chiptune flutter, ~0.8 is stick-slip (creaks).
+    //   burst   — enveloped noise: { decay?, vol?, highpass?, lowpass? }
+    //   thump   — pitch-swept sine: { from?, to?, decay?, vol? }
+    //   grain   — seeded stochastic noise-grain train (gravel, crackle, rustle, rain):
+    //             { grains?, over?, decay? (per-grain, number|[min,max]), band?: {lo,hi},
+    //               vol?, spread?, seed? } — lowers to noise ops; same seed, same grit.
+    //   ring    — modal strike (glass clink, metal tink, wood knock): { note?|hz?,
+    //             material?: glass|metal|wood, partials?: [{ratio,gain,decay}], decay?,
+    //             vol? } — lowers to flat thump ops (from == to), one per partial.
+    function gesturePlan(gesture) {
+        const g = gesture || {};
+        if (g.type === 'sweep') {
+            return [
+                {
+                    at: g.at || 0,
+                    kind: 'sweep',
+                    wave: g.wave || 'square',
+                    from: noteHz(g.from == null ? 'A5' : g.from),
+                    to: noteHz(g.to == null ? 'A4' : g.to),
+                    dur: g.dur == null ? 0.09 : g.dur,
+                    vol: g.vol == null ? 0.7 : g.vol
+                }
+            ];
+        }
+        if (g.type === 'flutter') {
+            const rate = g.rateHz == null ? 30 : g.rateHz;
+            const hold = g.hold == null ? 0.5 : g.hold;
+            const tiers = Array.isArray(g.tiers) && g.tiers.length ? g.tiers : [
+                {
+                    at: 0,
+                    table: [
+                        'E4',
+                        'G4',
+                        'A4',
+                        'B4'
+                    ]
+                }
+            ];
+            const jitter = g.jitter == null ? 0 : Math.max(0, Math.min(1, g.jitter));
+            const rng = jitter ? mulberry32(hashSeed(g.seed == null ? 0xF107 : g.seed, Math.round(rate * 97))) : null;
+            const ops = [];
+            const n = Math.max(1, Math.round(rate * hold));
+            for(let i = 0; i < n; i++){
+                // jitter wobbles timing (up to ±40% of the period) and pitch (up to ±80
+                // cents) per retrigger — periodic buzz becomes stick-slip. Seeded: the
+                // same creak groans identically every play.
+                const at = (g.at || 0) + i / rate + (jitter ? (rng() * 2 - 1) * jitter * 0.4 / rate : 0);
+                const nominal = (g.at || 0) + i / rate;
+                let table = tiers[0].table;
+                for (const tier of tiers)if (nominal - (g.at || 0) >= tier.at) table = tier.table;
+                const cents = jitter ? (rng() * 2 - 1) * jitter * 80 : 0;
+                const hz = noteHz(table[i % table.length]) * Math.pow(2, cents / 1200);
+                ops.push({
+                    at: Math.max(g.at || 0, at),
+                    kind: 'tone',
+                    wave: g.wave || 'square',
+                    hz,
+                    dur: 0.025,
+                    vol: g.vol == null ? 0.5 : g.vol
+                });
+            }
+            return ops;
+        }
+        if (g.type === 'burst') {
+            return [
+                {
+                    at: g.at || 0,
+                    kind: 'noise',
+                    decay: g.decay == null ? 0.15 : g.decay,
+                    vol: g.vol == null ? 0.6 : g.vol,
+                    highpass: g.highpass || 0,
+                    lowpass: g.lowpass || 0
+                }
+            ];
+        }
+        if (g.type === 'thump') {
+            return [
+                {
+                    at: g.at || 0,
+                    kind: 'thump',
+                    from: noteHz(g.from == null ? 'G2' : g.from),
+                    to: noteHz(g.to == null ? 'G1' : g.to),
+                    decay: g.decay == null ? 0.25 : g.decay,
+                    vol: g.vol == null ? 0.9 : g.vol
+                }
+            ];
+        }
+        if (g.type === 'grain') {
+            // A cluster of tiny band-shaped noise grains scattered over `over` seconds —
+            // the stochastic texture the hand-authored burst stack can't be (gravel
+            // crunch, fire crackle, cloth rustle, rain). Seeded: same seed, same grit.
+            const grains = Math.max(1, Math.round(g.grains == null ? 12 : g.grains));
+            const over = g.over == null ? 0.25 : g.over;
+            const dRange = Array.isArray(g.decay) ? g.decay : [
+                g.decay == null ? 0.012 : g.decay,
+                g.decay == null ? 0.035 : g.decay
+            ];
+            const band = g.band || {};
+            const vol = g.vol == null ? 0.5 : g.vol;
+            const spread = g.spread == null ? 0.6 : Math.max(0, Math.min(1, g.spread));
+            const rng = mulberry32(hashSeed(g.seed == null ? 0x64A17 : g.seed, grains));
+            const ops = [];
+            for(let i = 0; i < grains; i++){
+                ops.push({
+                    at: (g.at || 0) + rng() * over,
+                    kind: 'noise',
+                    decay: dRange[0] + rng() * Math.max(0, dRange[1] - dRange[0]),
+                    vol: vol * (1 - spread * rng()),
+                    highpass: band.lo || 0,
+                    lowpass: band.hi || 0
+                });
+            }
+            ops.sort(function(a, b) {
+                return a.at - b.at;
+            });
+            return ops;
+        }
+        if (g.type === 'ring') {
+            // Modal strike: a stack of flat decaying sine partials (thump with
+            // from == to) — inharmonic ratios per material, brights dying first,
+            // the fundamental singing on. Computed cousin of the modal voice.
+            const RING_MATERIALS = {
+                glass: [
+                    {
+                        ratio: 1,
+                        gain: 1,
+                        decay: 1
+                    },
+                    {
+                        ratio: 2.32,
+                        gain: 0.55,
+                        decay: 0.55
+                    },
+                    {
+                        ratio: 4.25,
+                        gain: 0.35,
+                        decay: 0.3
+                    },
+                    {
+                        ratio: 6.63,
+                        gain: 0.2,
+                        decay: 0.15
+                    },
+                    {
+                        ratio: 9.38,
+                        gain: 0.1,
+                        decay: 0.08
+                    }
+                ],
+                metal: [
+                    {
+                        ratio: 1,
+                        gain: 1,
+                        decay: 1
+                    },
+                    {
+                        ratio: 2.76,
+                        gain: 0.6,
+                        decay: 0.8
+                    },
+                    {
+                        ratio: 5.4,
+                        gain: 0.4,
+                        decay: 0.55
+                    },
+                    {
+                        ratio: 8.93,
+                        gain: 0.25,
+                        decay: 0.35
+                    }
+                ],
+                wood: [
+                    {
+                        ratio: 1,
+                        gain: 1,
+                        decay: 1
+                    },
+                    {
+                        ratio: 2.8,
+                        gain: 0.5,
+                        decay: 0.5
+                    },
+                    {
+                        ratio: 5.2,
+                        gain: 0.25,
+                        decay: 0.25
+                    }
+                ]
+            };
+            const partials = Array.isArray(g.partials) && g.partials.length ? g.partials : RING_MATERIALS[g.material || 'glass'] || RING_MATERIALS.glass;
+            const hz = g.hz != null ? g.hz : noteHz(g.note == null ? 'C7' : g.note);
+            const decay = g.decay == null ? g.material === 'wood' ? 0.12 : 0.8 : g.decay;
+            const vol = g.vol == null ? 0.5 : g.vol;
+            return partials.map(function(p) {
+                const f = hz * (p.ratio == null ? 1 : p.ratio);
+                return {
+                    at: g.at || 0,
+                    kind: 'thump',
+                    from: f,
+                    to: f,
+                    decay: decay * (p.decay == null ? 1 : p.decay),
+                    vol: vol * (p.gain == null ? 1 : p.gain)
+                };
+            });
+        }
+        throw new Error('beats: unknown gesture type "' + g.type + '" (sweep | flutter | burst | thump | grain | ring)');
+    }
+    function cuePlan(gestures) {
+        const ops = [];
+        for (const g of gestures || [])for (const op of gesturePlan(g))ops.push(op);
+        ops.sort((a, b)=>a.at - b.at);
+        return ops;
+    }
+    // ── WebAudio realizer ───────────────────────────────────────────────────────
+    // createEngine(ctx, opts?) → { master, channelGain, playEvent, playCue, wind,
+    // startAmbient, startComposition, stop, setMuted }. Everything routes through
+    // one master gain → compressor → destination; opts.analyser taps the master.
+    function dbGain(db) {
+        return Math.pow(10, (db || 0) / 20);
+    }
+    function createEngine(ctx, opts) {
+        const master = ctx.createGain();
+        master.gain.value = 0.9;
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -12;
+        comp.ratio.value = 6;
+        master.connect(comp);
+        if (opts && opts.analyser) comp.connect(opts.analyser).connect(ctx.destination);
+        else comp.connect(ctx.destination);
+        // one shared, seeded noise buffer — computed, never sampled.
+        let noiseBuf = null;
+        function noiseBuffer() {
+            if (noiseBuf) return noiseBuf;
+            const rng = mulberry32(0xBEA75);
+            noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+            const d = noiseBuf.getChannelData(0);
+            for(let i = 0; i < d.length; i++)d[i] = rng() * 2 - 1;
+            return noiseBuf;
+        }
+        // Karplus-Strong plucked string — computed, never sampled (the guitar voice).
+        // A seeded noise burst fills a delay line one period long; recirculating it
+        // through a one-pole averaging (lowpass) loop filter turns the broadband pluck
+        // into a decaying harmonic series — high partials die first, the fundamental
+        // rings on: the physics of a plucked string, ~20 lines. Params (namespaced so
+        // they never collide with the ADSR): pluckDecay = per-period loop loss (ring
+        // length), pluckDamping = loop-filter blend (0 bright/steel → 1 dark/nylon),
+        // pick = excitation smoothing passes (rounds the attack), maxRing = buffer cap.
+        // Deterministic: the burst is seeded from the (rounded) pitch, so a given note
+        // plucks identically every time — which also makes the buffer safely cacheable.
+        const stringCache = new Map();
+        function stringBuffer(hz, patch) {
+            const sr = ctx.sampleRate;
+            const N = Math.max(2, Math.round(sr / hz));
+            const loss = patch.pluckDecay == null ? 0.997 : Math.min(0.9999, patch.pluckDecay);
+            const damp = patch.pluckDamping == null ? 0.5 : patch.pluckDamping;
+            const pick = patch.pick == null ? 0 : patch.pick;
+            const maxRing = patch.maxRing == null ? 3.5 : Math.min(8, patch.maxRing);
+            const key = N + '|' + loss + '|' + damp + '|' + pick + '|' + maxRing;
+            const hit = stringCache.get(key);
+            if (hit) return hit;
+            const line = new Float32Array(N);
+            const rng = mulberry32(hashSeed(0x6511A4, N));
+            for(let i = 0; i < N; i++)line[i] = rng() * 2 - 1;
+            // pick smoothing: lowpass the burst — more passes ≈ softer, rounder attack.
+            for(let p = 0, passes = Math.round(pick * 6); p < passes; p++){
+                let prev = line[N - 1];
+                for(let i = 0; i < N; i++){
+                    const cur = line[i];
+                    line[i] = 0.5 * (cur + prev);
+                    prev = cur;
+                }
+            }
+            const len = Math.floor(sr * maxRing);
+            const buf = ctx.createBuffer(1, len, sr);
+            const y = buf.getChannelData(0);
+            let idx = 0;
+            for(let i = 0; i < len; i++){
+                const cur = line[idx];
+                y[i] = cur;
+                const nxt = (idx + 1) % N;
+                // loop lowpass: full averaging (dark) ↔ pass-through (bright) via damp,
+                // then per-period loss. Each cell is rewritten once per period as idx laps.
+                line[idx] = (damp * 0.5 * (cur + line[nxt]) + (1 - damp) * cur) * loss;
+                idx = nxt;
+            }
+            stringCache.set(key, buf);
+            return buf;
+        }
+        // computed impulse response: seeded noise under an exponential decay.
+        function reverbImpulse(decay, seed) {
+            const rng = mulberry32(hashSeed(seed || 7, 1));
+            const len = Math.max(1, Math.floor(ctx.sampleRate * Math.min(decay || 3, 10)));
+            const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+            for(let c = 0; c < 2; c++){
+                const d = buf.getChannelData(c);
+                for(let i = 0; i < len; i++)d[i] = (rng() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+            }
+            return buf;
+        }
+        // soft-clip transfer curve for the `drive` effect (electric overdrive) —
+        // computed, never sampled: the classic k-shaped waveshaper. amount 0→1 goes
+        // from clean to fuzzy; k is the drive coefficient fed to a WaveShaperNode.
+        function driveCurve(amount) {
+            const n = 1024, c = new Float32Array(n);
+            const a = Math.max(0, Math.min(0.99, amount == null ? 0.4 : amount));
+            const k = 2 * a / (1 - a);
+            for(let i = 0; i < n; i++){
+                const x = i / (n - 1) * 2 - 1;
+                c[i] = (1 + k) * x / (1 + k * Math.abs(x));
+            }
+            return c;
+        }
+        // asymmetric soft-clip for the `amp` effect: the same k-shape evaluated off
+        // center (a bias term = tube stage bias), recentered so y(0) = 0. Asymmetry
+        // is what puts even harmonics in the exhaust; the sign alternates per stage.
+        function ampCurve(edge, bias) {
+            const n = 2048, c = new Float32Array(n);
+            const a = Math.max(0.05, Math.min(0.95, edge == null ? 0.55 : edge));
+            const k = 2 * a / (1 - a);
+            const b = bias == null ? 0 : Math.max(-0.5, Math.min(0.5, bias));
+            const f = (x)=>(1 + k) * x / (1 + k * Math.abs(x));
+            const f0 = f(b);
+            for(let i = 0; i < n; i++){
+                const x = i / (n - 1) * 2 - 1;
+                c[i] = f(x + b) - f0;
+            }
+            return c;
+        }
+        // effects chain: fx = [{ type: 'filter'|'delay'|'pingpong'|'chorus'|'reverb'|'body'|'drive', ... }]
+        // Returns { input, output }; wet/dry mixed per node so chains compose linearly.
+        // delay/pingpong `time` accepts note fractions ('3/16') resolved against bpm.
+        function buildChain(fx, seed, bpm) {
+            const input = ctx.createGain();
+            let head = input;
+            for (const f of fx || []){
+                const t = f.type;
+                if (t === 'filter') {
+                    const bq = ctx.createBiquadFilter();
+                    bq.type = f.mode || 'lowpass';
+                    bq.frequency.value = f.freq == null ? 1200 : f.freq;
+                    bq.Q.value = f.q == null ? 1 : f.q;
+                    head.connect(bq);
+                    head = bq;
+                } else if (t === 'delay' || t === 'pingpong') {
+                    const time = fxTimeSeconds(f.time, bpm || 120, 0.375);
+                    const mix = ctx.createGain();
+                    const dry = ctx.createGain();
+                    dry.gain.value = 1;
+                    head.connect(dry);
+                    dry.connect(mix);
+                    const dl = ctx.createDelay(2);
+                    dl.delayTime.value = Math.min(2, time);
+                    const fb = ctx.createGain();
+                    fb.gain.value = Math.min(0.9, f.feedback == null ? 0.35 : f.feedback);
+                    const wet = ctx.createGain();
+                    wet.gain.value = f.mix == null ? 0.35 : f.mix;
+                    head.connect(dl);
+                    dl.connect(fb);
+                    fb.connect(dl);
+                    dl.connect(wet);
+                    if (t === 'pingpong') {
+                        // approximate ping-pong: pan the wet tap and a half-period echo to opposite sides.
+                        const pl = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+                        const dl2 = ctx.createDelay(2);
+                        dl2.delayTime.value = Math.min(2, time / 2);
+                        const pr = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+                        if (pl && pr) {
+                            pl.pan.value = -0.7;
+                            pr.pan.value = 0.7;
+                            wet.disconnect && wet.disconnect();
+                            dl.connect(wet);
+                            wet.connect(pl);
+                            pl.connect(mix);
+                            dl.connect(dl2);
+                            dl2.connect(pr);
+                            pr.connect(mix);
+                        } else {
+                            wet.connect(mix);
+                        }
+                    } else {
+                        wet.connect(mix);
+                    }
+                    head = mix;
+                } else if (t === 'chorus') {
+                    const mix = ctx.createGain();
+                    const dry = ctx.createGain();
+                    head.connect(dry);
+                    dry.connect(mix);
+                    const dl = ctx.createDelay(0.06);
+                    dl.delayTime.value = 0.02;
+                    const lfo = ctx.createOscillator();
+                    lfo.frequency.value = f.rate == null ? 0.6 : f.rate;
+                    const depth = ctx.createGain();
+                    depth.gain.value = f.depth == null ? 0.004 : f.depth;
+                    lfo.connect(depth);
+                    depth.connect(dl.delayTime);
+                    lfo.start();
+                    const wet = ctx.createGain();
+                    wet.gain.value = f.mix == null ? 0.4 : f.mix;
+                    head.connect(dl);
+                    dl.connect(wet);
+                    wet.connect(mix);
+                    head = mix;
+                } else if (t === 'reverb') {
+                    const mix = ctx.createGain();
+                    const dry = ctx.createGain();
+                    dry.gain.value = 1 - (f.wet == null ? 0.4 : f.wet) * 0.5;
+                    head.connect(dry);
+                    dry.connect(mix);
+                    const cv = ctx.createConvolver();
+                    cv.buffer = reverbImpulse(f.decay == null ? 4 : f.decay, seed);
+                    const wet = ctx.createGain();
+                    wet.gain.value = f.wet == null ? 0.4 : f.wet;
+                    head.connect(cv);
+                    cv.connect(wet);
+                    wet.connect(mix);
+                    head = mix;
+                } else if (t === 'body') {
+                    // acoustic body resonance: parallel bandpass resonators (air / top plate /
+                    // box) summed UNDER the dry string — the hollow wooden warmth. Linear, so
+                    // filtering the summed part equals filtering each note (cheaper, identical).
+                    const mix = ctx.createGain();
+                    const dry = ctx.createGain();
+                    dry.gain.value = 1;
+                    head.connect(dry);
+                    dry.connect(mix);
+                    const wetAmt = f.mix == null ? 0.32 : f.mix;
+                    const res = f.resonances || [
+                        {
+                            freq: 110,
+                            q: 8,
+                            gain: 1
+                        },
+                        {
+                            freq: 200,
+                            q: 6,
+                            gain: 0.8
+                        },
+                        {
+                            freq: 420,
+                            q: 4,
+                            gain: 0.55
+                        }
+                    ];
+                    for (const r of res){
+                        const bp = ctx.createBiquadFilter();
+                        bp.type = 'bandpass';
+                        bp.frequency.value = r.freq == null ? 200 : r.freq;
+                        bp.Q.value = r.q == null ? 6 : r.q;
+                        const g = ctx.createGain();
+                        g.gain.value = wetAmt * (r.gain == null ? 1 : r.gain);
+                        head.connect(bp);
+                        bp.connect(g);
+                        g.connect(mix);
+                    }
+                    head = mix;
+                } else if (t === 'drive') {
+                    // electric overdrive: push the signal into a computed soft-clip curve, then
+                    // a "cabinet" low-pass rolls off the fizz. amount 0→1 clean→fuzzy; pre-gain
+                    // drives the curve, post makeup tames the level so patches keep dB meaning.
+                    const amount = f.amount == null ? 0.4 : f.amount;
+                    const pre = ctx.createGain();
+                    pre.gain.value = 1 + amount * 6;
+                    const ws = ctx.createWaveShaper();
+                    ws.curve = driveCurve(amount);
+                    ws.oversample = '4x';
+                    const post = ctx.createGain();
+                    post.gain.value = f.level == null ? 1 / (1 + amount * 1.8) : dbGain(f.level);
+                    head.connect(pre);
+                    pre.connect(ws);
+                    ws.connect(post);
+                    if (f.tone === null) {
+                        head = post;
+                    } else {
+                        const cab = ctx.createBiquadFilter();
+                        cab.type = 'lowpass';
+                        cab.frequency.value = f.tone == null ? 3000 : f.tone;
+                        cab.Q.value = f.q == null ? 0.7 : f.q;
+                        post.connect(cab);
+                        head = cab;
+                    }
+                } else if (t === 'amp') {
+                    // amp voice (B6 spike): `drive` is one polite clip; an amp is gain
+                    // STAGING. Enough pre-gain that the clip stays saturated for most of the
+                    // note's life (the envelope decouples from the string — loudness holds,
+                    // brightness decays), split across cascaded asymmetric stages with
+                    // shaping between them, into a resonant cabinet (formants, not a lowpass).
+                    // gain (dB, default 32) is the identity knob; edge = per-stage curve
+                    // hardness; bias = asymmetry (even harmonics), sign alternating per stage.
+                    const gainDb = Math.max(0, Math.min(50, f.gain == null ? 32 : f.gain));
+                    const stages = Math.max(1, Math.min(4, Math.round(f.stages == null ? 3 : f.stages)));
+                    const bias = f.bias == null ? 0.18 : f.bias;
+                    // tighten: sub-lows out before any gain (flub becomes indistinct roar),
+                    // then pre-emphasis: the mids that survive clipping best get boosted
+                    // going in and carved back out after (the classic distortion voicing).
+                    const hp = ctx.createBiquadFilter();
+                    hp.type = 'highpass';
+                    hp.frequency.value = 85;
+                    hp.Q.value = 0.7;
+                    const emph = ctx.createBiquadFilter();
+                    emph.type = 'peaking';
+                    emph.frequency.value = 780;
+                    emph.Q.value = 0.7;
+                    emph.gain.value = 5;
+                    head.connect(hp);
+                    hp.connect(emph);
+                    head = emph;
+                    for(let s = 0; s < stages; s++){
+                        const pre = ctx.createGain();
+                        pre.gain.value = dbGain(gainDb / stages);
+                        const ws = ctx.createWaveShaper();
+                        ws.curve = ampCurve(f.edge, (s % 2 ? -1 : 1) * bias);
+                        ws.oversample = '4x';
+                        // dc block (asymmetry pushes signal-dependent offset), then interstage
+                        // fizz control so each stage clips a shaped signal, not the last one's hash.
+                        const dc = ctx.createBiquadFilter();
+                        dc.type = 'highpass';
+                        dc.frequency.value = 25;
+                        dc.Q.value = 0.5;
+                        const il = ctx.createBiquadFilter();
+                        il.type = 'lowpass';
+                        il.frequency.value = 6500;
+                        il.Q.value = 0.6;
+                        head.connect(pre);
+                        pre.connect(ws);
+                        ws.connect(dc);
+                        dc.connect(il);
+                        head = il;
+                    }
+                    const deEmph = ctx.createBiquadFilter();
+                    deEmph.type = 'peaking';
+                    deEmph.frequency.value = 780;
+                    deEmph.Q.value = 0.7;
+                    deEmph.gain.value = -3;
+                    // cabinet: a formant bank, not a tone knob — low bump, presence peak,
+                    // then a steep cliff (two cascaded lowpasses ≈ 24dB/oct) above `cut`.
+                    const bump = ctx.createBiquadFilter();
+                    bump.type = 'peaking';
+                    bump.frequency.value = 105;
+                    bump.Q.value = 1;
+                    bump.gain.value = 4.5;
+                    const pres = ctx.createBiquadFilter();
+                    pres.type = 'peaking';
+                    pres.frequency.value = 3200;
+                    pres.Q.value = 1.2;
+                    pres.gain.value = f.presence == null ? 4 : f.presence;
+                    const cut = f.cut == null ? 5200 : f.cut;
+                    const lp1 = ctx.createBiquadFilter();
+                    lp1.type = 'lowpass';
+                    lp1.frequency.value = cut;
+                    lp1.Q.value = 0.8;
+                    const lp2 = ctx.createBiquadFilter();
+                    lp2.type = 'lowpass';
+                    lp2.frequency.value = cut;
+                    lp2.Q.value = 0.6;
+                    // makeup: a saturated stage leaves ~unity amplitude regardless of input,
+                    // so makeup is a fixed level, not a function of gain.
+                    const post = ctx.createGain();
+                    post.gain.value = dbGain(f.level == null ? -10 : f.level);
+                    head.connect(deEmph);
+                    deEmph.connect(bump);
+                    bump.connect(pres);
+                    pres.connect(lp1);
+                    lp1.connect(lp2);
+                    lp2.connect(post);
+                    head = post;
+                }
+            }
+            return {
+                input,
+                output: head
+            };
+        }
+        // ── voices: osc | noise | membrane | fm — one shot, ADSR-shaped ──────────
+        function envGain(t, dur, patch, vel) {
+            const g = ctx.createGain();
+            const a = patch.attack == null ? 0.005 : patch.attack;
+            const d = patch.decay == null ? 0.1 : patch.decay;
+            const s = patch.sustain == null ? 0.6 : patch.sustain;
+            const r = patch.release == null ? 0.2 : patch.release;
+            const peak = dbGain(patch.volume) * (vel == null ? 0.8 : vel);
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(peak, t + a);
+            g.gain.linearRampToValueAtTime(peak * s, t + a + d);
+            g.gain.setValueAtTime(peak * s, Math.max(t + a + d, t + dur));
+            g.gain.linearRampToValueAtTime(0.0001, Math.max(t + a + d, t + dur) + r);
+            return {
+                node: g,
+                end: Math.max(t + a + d, t + dur) + r + 0.05
+            };
+        }
+        function playVoice(patch, hz, t, dur, vel, dest) {
+            const out = dest || master;
+            const voice = patch.voice || 'osc';
+            const { node: env, end } = envGain(t, dur, patch, vel);
+            let post = env;
+            // per-voice filter; filterEnv sweeps its cutoff from→to over decay (B5.0) —
+            // the deep-house/garage stab is a 2200→420Hz sweep, not a static cutoff.
+            if (patch.filter || patch.filterEnv) {
+                const fl = patch.filter || {};
+                const bq = ctx.createBiquadFilter();
+                bq.type = fl.mode || 'lowpass';
+                bq.Q.value = fl.q == null ? 1 : fl.q;
+                if (patch.filterEnv) {
+                    const fe = patch.filterEnv;
+                    const from = fe.from == null ? fl.freq == null ? 2200 : fl.freq : fe.from;
+                    bq.frequency.setValueAtTime(Math.max(1, from), t);
+                    bq.frequency.exponentialRampToValueAtTime(Math.max(1, fe.to == null ? 420 : fe.to), t + (fe.decay == null ? 0.2 : fe.decay));
+                } else {
+                    // velToFilter (B6.2b): velocity → brightness, the piano/keys expressive
+                    // axis — harder hits open the cutoff, soft hits darken (a pow curve
+                    // centered on the default vel 0.8, so patches without it and notes at
+                    // default velocity are byte-identical). k ≈ 1–2; osc/fm/string/modal alike.
+                    let fq = fl.freq == null ? 1800 : fl.freq;
+                    if (patch.velToFilter != null) {
+                        fq = Math.min(ctx.sampleRate * 0.45, Math.max(40, fq * Math.pow((vel == null ? 0.8 : vel) / 0.8, patch.velToFilter)));
+                    }
+                    bq.frequency.value = fq;
+                }
+                env.connect(bq);
+                post = bq;
+            }
+            post.connect(out);
+            // attack-transient layer (B7): a short filtered-noise burst at onset — the
+            // PICK / bachi contact click for plucked strings (also bow scratch, breath
+            // chiff). Runs PARALLEL to the voice with its own fast envelope, so it's an
+            // additive onset, not shaped by the note's ADSR; sent to `out` so the part's
+            // body/reverb catch it too (the bachi striking the skin excites the box).
+            if (patch.attackNoise) {
+                const an = patch.attackNoise;
+                const nz = ctx.createBufferSource();
+                nz.buffer = noiseBuffer();
+                nz.loop = true;
+                const bp = ctx.createBiquadFilter();
+                bp.type = an.mode || 'bandpass';
+                bp.frequency.value = an.tone == null ? 2400 : an.tone;
+                bp.Q.value = an.q == null ? 0.8 : an.q;
+                const ng = ctx.createGain();
+                const adec = an.decay == null ? 0.02 : an.decay;
+                const apk = dbGain(an.level == null ? -12 : an.level) * (vel == null ? 0.8 : vel);
+                ng.gain.setValueAtTime(Math.max(0.0001, apk), t);
+                ng.gain.exponentialRampToValueAtTime(0.0001, t + adec);
+                nz.connect(bp);
+                bp.connect(ng);
+                ng.connect(out);
+                nz.start(t);
+                nz.stop(t + adec + 0.02);
+            }
+            if (voice === 'noise') {
+                const src = ctx.createBufferSource();
+                src.buffer = noiseBuffer();
+                src.loop = true;
+                src.connect(env);
+                src.start(t);
+                src.stop(end);
+            } else if (voice === 'string') {
+                // plucked string: play the KS-synthesized buffer once. Its own harmonic
+                // decay carries the ring; the ADSR gates onset/note-off (hold sustain ≈ 1,
+                // short release) so the string is damped when the note ends — like a hand.
+                const src = ctx.createBufferSource();
+                src.buffer = stringBuffer(hz, patch);
+                if (patch.pluckDetune) {
+                    // dual pluck (amp-voice spike): two strings a few cents apart. Alone the
+                    // beating is subtle; through a clip stage the difference tones become the
+                    // growl — a lone harmonic string gives intermodulation nothing to chew.
+                    const cents = patch.pluckDetune;
+                    const g1 = ctx.createGain();
+                    g1.gain.value = 0.6;
+                    const src2 = ctx.createBufferSource();
+                    src2.buffer = stringBuffer(hz * Math.pow(2, -cents / 2400), patch);
+                    src2.playbackRate.value = Math.pow(2, cents / 1200);
+                    const g2 = ctx.createGain();
+                    g2.gain.value = 0.6;
+                    src.connect(g1);
+                    g1.connect(env);
+                    src2.connect(g2);
+                    g2.connect(env);
+                    src2.start(t);
+                    src2.stop(end);
+                } else {
+                    src.connect(env);
+                }
+                src.start(t);
+                src.stop(end);
+            } else if (voice === 'membrane') {
+                const osc = ctx.createOscillator();
+                osc.type = 'sine';
+                const oct = patch.octaves == null ? 5 : patch.octaves;
+                osc.frequency.setValueAtTime(hz * Math.pow(2, oct * 0.5), t);
+                osc.frequency.exponentialRampToValueAtTime(Math.max(1, hz), t + (patch.pitchDecay == null ? 0.05 : patch.pitchDecay));
+                osc.connect(env);
+                osc.start(t);
+                osc.stop(end);
+            } else if (voice === 'fm') {
+                const car = ctx.createOscillator();
+                car.type = 'sine';
+                car.frequency.value = hz;
+                const mod = ctx.createOscillator();
+                mod.type = 'sine';
+                mod.frequency.value = hz * (patch.ratio == null ? 2 : patch.ratio);
+                const idx = ctx.createGain();
+                idx.gain.setValueAtTime(hz * (patch.index == null ? 2 : patch.index), t);
+                idx.gain.exponentialRampToValueAtTime(Math.max(0.01, hz * 0.05), t + (patch.modDecay == null ? 0.5 : patch.modDecay));
+                mod.connect(idx);
+                idx.connect(car.frequency);
+                car.connect(env);
+                mod.start(t);
+                car.start(t);
+                mod.stop(end);
+                car.stop(end);
+            } else if (voice === 'modal') {
+                // modal synthesis (B6.2): a struck object = a sum of decaying sine partials
+                // (its resonant modes). Each partial has its own ratio (freq = hz×ratio),
+                // gain, and decay time — higher modes ring shorter, so the strike is bright
+                // then warms as it decays. THE voice for tuned struck metal/wood: steelpan,
+                // bells, marimba, vibes, gongs. Bypasses the ADSR — each mode's own decay IS
+                // the envelope — and rings for its own length regardless of note duration
+                // (struck notes ring out; they don't sustain-then-release). Goes to `out` so
+                // the part's chain (reverb) and the attackNoise mallet tick sit with it.
+                const partials = Array.isArray(patch.partials) && patch.partials.length ? patch.partials : [
+                    {
+                        ratio: 1,
+                        gain: 1,
+                        decay: 1
+                    }
+                ];
+                const base = dbGain(patch.volume) * (vel == null ? 0.8 : vel);
+                const atk = patch.attack == null ? 0.002 : patch.attack;
+                const nyq = ctx.sampleRate * 0.5;
+                for (const p of partials){
+                    const f = hz * (p.ratio == null ? 1 : p.ratio);
+                    if (f <= 0 || f >= nyq) continue; // skip DC / above Nyquist
+                    const dec = p.decay == null ? 1 : p.decay;
+                    const pk = Math.max(0.0001, base * (p.gain == null ? 1 : p.gain));
+                    const o = ctx.createOscillator();
+                    o.type = 'sine';
+                    o.frequency.value = f;
+                    const g = ctx.createGain();
+                    g.gain.setValueAtTime(0.0001, t);
+                    g.gain.exponentialRampToValueAtTime(pk, t + atk); // fast strike (no click)
+                    g.gain.exponentialRampToValueAtTime(0.0001, t + dec); // per-mode ring-down
+                    o.connect(g);
+                    g.connect(out);
+                    o.start(t);
+                    o.stop(t + dec + 0.02);
+                }
+            } else {
+                // osc voice; detune/unison (B5.0) spreads N copies across ±detune cents —
+                // the supersaw stab. Loudness is normalized by 1/√N so patches keep their
+                // dB meaning whether or not they stack.
+                const cents = patch.detune || 0;
+                const n = Math.max(1, Math.round(patch.unison || (cents ? 2 : 1)));
+                const mix = ctx.createGain();
+                mix.gain.value = 1 / Math.sqrt(n);
+                mix.connect(env);
+                // vibrato (B7): a sine LFO on each osc's detune (cents) — the pitch wobble
+                // that makes a sustained saw read as BOWED (violin/cello). depth ramps in
+                // over `delay` so the bow onset is steady before the vibrato blooms.
+                let vib = null;
+                if (patch.vibrato) {
+                    const vr = patch.vibrato.rate == null ? 5.5 : patch.vibrato.rate;
+                    const vd = patch.vibrato.depth == null ? 14 : patch.vibrato.depth;
+                    const vdel = patch.vibrato.delay == null ? 0.25 : patch.vibrato.delay;
+                    const lfo = ctx.createOscillator();
+                    lfo.type = 'sine';
+                    lfo.frequency.value = vr;
+                    vib = ctx.createGain();
+                    vib.gain.setValueAtTime(0, t);
+                    vib.gain.linearRampToValueAtTime(vd, t + vdel);
+                    lfo.connect(vib);
+                    lfo.start(t);
+                    lfo.stop(end);
+                }
+                for(let u = 0; u < n; u++){
+                    const osc = ctx.createOscillator();
+                    osc.type = patch.wave || 'sine';
+                    const spread = n === 1 ? 0 : u / (n - 1) * 2 - 1;
+                    osc.frequency.value = hz * Math.pow(2, cents * spread / 1200);
+                    if (vib) vib.connect(osc.detune);
+                    osc.connect(mix);
+                    osc.start(t);
+                    osc.stop(end);
+                }
+            }
+        }
+        // gesture ops (cuePlan output) at absolute context time `when`; velScale
+        // lets a pattern step's velocity shape a gesture instrument (B5.1).
+        function playOps(ops, when, dest, velScale) {
+            const out = dest || master;
+            const vs = velScale == null ? 1 : velScale;
+            for (const op of ops){
+                const t = when + op.at;
+                if (op.kind === 'tone') {
+                    playVoice({
+                        voice: 'osc',
+                        wave: op.wave,
+                        attack: 0.001,
+                        decay: 0.02,
+                        sustain: 0.4,
+                        release: 0.01,
+                        volume: -14
+                    }, op.hz, t, op.dur, op.vol * vs, out);
+                } else if (op.kind === 'sweep') {
+                    const osc = ctx.createOscillator();
+                    osc.type = op.wave;
+                    osc.frequency.setValueAtTime(op.from, t);
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(1, op.to), t + op.dur);
+                    const g = ctx.createGain();
+                    g.gain.setValueAtTime(dbGain(-10) * op.vol * vs, t);
+                    g.gain.linearRampToValueAtTime(0.0001, t + op.dur + 0.05);
+                    osc.connect(g);
+                    g.connect(out);
+                    osc.start(t);
+                    osc.stop(t + op.dur + 0.1);
+                } else if (op.kind === 'noise') {
+                    const src = ctx.createBufferSource();
+                    src.buffer = noiseBuffer();
+                    src.loop = true;
+                    const g = ctx.createGain();
+                    g.gain.setValueAtTime(dbGain(-12) * op.vol * vs, t);
+                    g.gain.exponentialRampToValueAtTime(0.0001, t + op.decay);
+                    let node = g;
+                    if (op.highpass) {
+                        const bq = ctx.createBiquadFilter();
+                        bq.type = 'highpass';
+                        bq.frequency.value = op.highpass;
+                        node.connect(bq);
+                        node = bq;
+                    }
+                    if (op.lowpass) {
+                        const lp = ctx.createBiquadFilter();
+                        lp.type = 'lowpass';
+                        lp.frequency.value = op.lowpass;
+                        node.connect(lp);
+                        node = lp;
+                    }
+                    src.connect(g);
+                    node.connect(out);
+                    src.start(t);
+                    src.stop(t + op.decay + 0.05);
+                } else if (op.kind === 'thump') {
+                    const osc = ctx.createOscillator();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(op.from, t);
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(1, op.to), t + op.decay * 0.6);
+                    const g = ctx.createGain();
+                    g.gain.setValueAtTime(dbGain(-6) * op.vol * vs, t);
+                    g.gain.exponentialRampToValueAtTime(0.0001, t + op.decay);
+                    osc.connect(g);
+                    g.connect(out);
+                    osc.start(t);
+                    osc.stop(t + op.decay + 0.05);
+                }
+            }
+        }
+        // per-channel gain (mutes) + patch/chain routing, built per recipe.
+        const channels = {};
+        function channelGain(name) {
+            if (!channels[name]) {
+                channels[name] = ctx.createGain();
+                channels[name].connect(master);
+            }
+            return channels[name];
+        }
+        // ── performance macros (B5.2): transpose + tone per channel ──────────────
+        // The two knobs that turn playback into performance (Night Bus finding):
+        // transpose (semitones) is applied at SCHEDULE time so it can move mid-
+        // performance; tone is a low-pass at the chain HEAD, so fx sends tap after
+        // it and delay tails darken with their source. Macros are performance
+        // state, not recipe state — setters mutate the live engine and never write
+        // back to the manifest (the recipe stays the only author). State survives
+        // stop/start (a retuned kick stays retuned); the recipe's own transpose /
+        // tone fields seed the initial position on first play.
+        const macroState = {};
+        function macro(name) {
+            if (!macroState[name]) macroState[name] = {
+                transpose: 0,
+                tone: 1,
+                toneNode: null,
+                level: 1
+            };
+            return macroState[name];
+        }
+        function setTranspose(name, semis) {
+            macro(name).transpose = Number.isFinite(semis) ? semis : 0;
+        }
+        function setTone(name, v) {
+            const m = macro(name);
+            m.tone = Math.max(0, Math.min(1, v == null ? 1 : v));
+            if (m.toneNode) m.toneNode.frequency.setTargetAtTime(toneFreq(m.tone), ctx.currentTime, 0.03);
+        }
+        function setLevel(name, v) {
+            const m = macro(name);
+            m.level = Math.max(0, Math.min(1, v == null ? 1 : v));
+            channelGain(name).gain.setTargetAtTime(m.level, ctx.currentTime, 0.03);
+        }
+        // transposed pitch for a channel's note, read at schedule time.
+        function chHz(name, note) {
+            const semis = macro(name).transpose || 0;
+            return noteHz(note) * (semis ? Math.pow(2, semis / 12) : 1);
+        }
+        // ── transport: lookahead scheduler over pure event derivation ────────────
+        // Every 25ms, schedule everything inside the next 120ms window. Ambient
+        // derives bars on demand from ambientBarEvents; composition pre-flattens.
+        let timer = null;
+        function stopTransport() {
+            if (timer) {
+                clearInterval(timer);
+                timer = null;
+            }
+        }
+        function startTransport(recipe, patches, mode) {
+            stopTransport();
+            const chains = {};
+            for (const ch of recipe.channels || recipe.parts || recipe.tracks || []){
+                const built = buildChain(ch.chain, recipe.seed, recipe.bpm);
+                built.output.connect(channelGain(ch.name));
+                // macro seed: the recipe's own transpose/tone set the initial position,
+                // but only on FIRST play — a live macro survives stop/start.
+                if (!macroState[ch.name]) {
+                    macroState[ch.name] = {
+                        transpose: ch.transpose || 0,
+                        tone: ch.tone == null ? 1 : ch.tone,
+                        toneNode: null,
+                        level: 1
+                    };
+                }
+                const m = macroState[ch.name];
+                // tone macro at the chain head: voices → low-pass → chain, so delay/
+                // reverb tails darken with their source. Always present live (so a
+                // slider/binding can move any channel); at the open position it sits
+                // at 18kHz and is inaudible.
+                const tn = ctx.createBiquadFilter();
+                tn.type = 'lowpass';
+                tn.Q.value = 0.5;
+                tn.frequency.value = toneFreq(m.tone);
+                tn.connect(built.input);
+                m.toneNode = tn;
+                chains[ch.name] = tn;
+            }
+            const flat = mode === 'composition' ? compositionEvents(recipe) : null;
+            const pat = mode === 'pattern' ? patternEvents(recipe) : null;
+            const bar = barSeconds(recipe.bpm);
+            const t0 = ctx.currentTime + 0.08;
+            let cursor = 0; // ambient: next bar index; composition: next event index; pattern: next loop index
+            timer = setInterval(()=>{
+                const horizon = ctx.currentTime + 0.12 - t0;
+                if (mode === 'pattern') {
+                    // pattern loops by construction; a track's instrument is a patch OR a
+                    // gesture/cue (B5.1 move 1 — the foley vocabulary doubles as the drum kit).
+                    while(cursor * pat.duration <= horizon){
+                        pat.events.forEach((ev, ei)=>{
+                            const tr = (recipe.tracks || []).find((c)=>c.name === ev.channel);
+                            const when = t0 + cursor * pat.duration + ev.t;
+                            if (tr && (tr.cue || tr.gesture)) {
+                                playOps(cuePlan(tr.cue || [
+                                    tr.gesture
+                                ]), when, chains[ev.channel], ev.vel);
+                            } else {
+                                const patch = patches[tr && tr.patch || 'sinePluck'] || {};
+                                const feel = tr && tr.feel;
+                                // per-loop evolving feel: the loop index folds into the seed so the
+                                // groove humanizes without repeating identically each bar (B6.1).
+                                ev.notes.forEach((n, ni)=>{
+                                    const fl = noteFeel(feel, recipe.seed, cursor * 1000 + ei, ni, ev.notes.length);
+                                    const p = fl.pluck ? Object.assign({}, patch, {
+                                        pick: Math.max(0, Math.min(1, (patch.pick || 0) + fl.pluck))
+                                    }) : patch;
+                                    playVoice(p, chHz(ev.channel, n), when + fl.timeOffset, ev.dur, ev.vel * fl.velScale, chains[ev.channel]);
+                                });
+                            }
+                        });
+                        cursor += 1;
+                    }
+                    return;
+                }
+                if (mode === 'composition') {
+                    while(cursor < flat.events.length && flat.events[cursor].t <= horizon){
+                        const evIndex = cursor;
+                        const ev = flat.events[cursor++];
+                        const part = (recipe.parts || []).find((p)=>p.name === ev.channel);
+                        const patch = patches[part && part.patch || 'sinePluck'] || {};
+                        const feel = part && part.feel || recipe.feel;
+                        ev.notes.forEach((n, ni)=>{
+                            const fl = noteFeel(feel, recipe.seed, evIndex, ni, ev.notes.length);
+                            // pluck jitter nudges the excitation brightness per note (pluck-position drift)
+                            const p = fl.pluck ? Object.assign({}, patch, {
+                                pick: Math.max(0, Math.min(1, (patch.pick || 0) + fl.pluck))
+                            }) : patch;
+                            playVoice(p, chHz(ev.channel, n), t0 + ev.t + fl.timeOffset, ev.dur, ev.vel * fl.velScale, chains[ev.channel]);
+                        });
+                    }
+                    if (cursor >= flat.events.length && !recipe.loop) stopTransport();
+                    return;
+                }
+                while(cursor * bar <= horizon){
+                    const events = ambientBarEvents(recipe, cursor);
+                    events.forEach((ev, ei)=>{
+                        const ch = (recipe.channels || []).find((c)=>c.name === ev.channel);
+                        const patch = patches[ch && ch.patch || 'sinePluck'] || {};
+                        // B6: channels carry feel too (an `instrument` channel expands to one at
+                        // normalize time) — the bar index folds into the seed like pattern mode,
+                        // so the humanization evolves per bar yet replays identically. A channel
+                        // with no feel gets offset 0 / velScale 1: the pre-B6 path, unchanged.
+                        const feel = ch && ch.feel;
+                        ev.notes.forEach((n, ni)=>{
+                            const fl = noteFeel(feel, recipe.seed, cursor * 1000 + ei, ni, ev.notes.length);
+                            const p = fl.pluck ? Object.assign({}, patch, {
+                                pick: Math.max(0, Math.min(1, (patch.pick || 0) + fl.pluck))
+                            }) : patch;
+                            playVoice(p, chHz(ev.channel, n), t0 + cursor * bar + ev.t + fl.timeOffset, ev.dur, ev.vel * fl.velScale, chains[ev.channel]);
+                        });
+                    });
+                    cursor += 1;
+                }
+            }, 25);
+        }
+        // ── wind/ambience: filtered seeded noise, two incommensurate LFO drifts ──
+        function wind(params) {
+            const p = params || {};
+            const src = ctx.createBufferSource();
+            src.buffer = noiseBuffer();
+            src.loop = true;
+            const bq = ctx.createBiquadFilter();
+            bq.type = 'bandpass';
+            bq.frequency.value = p.freq == null ? 320 : p.freq;
+            bq.Q.value = 0.6;
+            const g = ctx.createGain();
+            g.gain.value = dbGain(p.level == null ? -30 : p.level);
+            const lfo1 = ctx.createOscillator();
+            lfo1.frequency.value = 0.11;
+            const lfo2 = ctx.createOscillator();
+            lfo2.frequency.value = 0.043;
+            const d1 = ctx.createGain();
+            d1.gain.value = g.gain.value * 0.5;
+            const d2 = ctx.createGain();
+            d2.gain.value = bq.frequency.value * 0.35;
+            lfo1.connect(d1);
+            d1.connect(g.gain);
+            lfo2.connect(d2);
+            d2.connect(bq.frequency);
+            src.connect(bq);
+            bq.connect(g);
+            g.connect(master);
+            src.start();
+            lfo1.start();
+            lfo2.start();
+            return {
+                stop () {
+                    try {
+                        src.stop();
+                        lfo1.stop();
+                        lfo2.stop();
+                    } catch (e) {}
+                }
+            };
+        }
+        return {
+            master,
+            channelGain,
+            buildChain,
+            playVoice,
+            playCue (gestures, when, dest, velScale) {
+                playOps(cuePlan(gestures), when == null ? ctx.currentTime : when, dest, velScale);
+            },
+            startAmbient (recipe, patches) {
+                startTransport(recipe, patches, 'ambient');
+            },
+            startComposition (recipe, patches) {
+                startTransport(recipe, patches, 'composition');
+            },
+            startPattern (recipe, patches) {
+                startTransport(recipe, patches, 'pattern');
+            },
+            stop: stopTransport,
+            wind,
+            setMuted (m) {
+                master.gain.value = m ? 0 : 0.9;
+            },
+            setTranspose,
+            setTone,
+            setLevel,
+            getMacro (name) {
+                const m = macro(name);
+                return {
+                    transpose: m.transpose,
+                    tone: m.tone,
+                    level: m.level
+                };
+            }
+        };
+    }
+    return {
+        mulberry32,
+        hashSeed,
+        noteHz,
+        timeToSeconds,
+        barSeconds,
+        fxTimeSeconds,
+        swungEighth,
+        toneFreq,
+        ambientBarEvents,
+        compositionEvents,
+        noteFeel,
+        chordVoiceNotes,
+        patternEvents,
+        gesturePlan,
+        cuePlan,
+        createEngine
+    };
+})();
+const PATCHES = {"pad":{"voice":"osc","wave":"triangle","attack":1.4,"decay":0.4,"sustain":0.8,"release":3.5,"volume":-16},"bassMono":{"voice":"osc","wave":"sawtooth","attack":0.01,"decay":0.3,"sustain":0.5,"release":0.5,"volume":-11,"filter":{"mode":"lowpass","freq":420,"q":1}},"sinePluck":{"voice":"osc","wave":"sine","attack":0.005,"decay":0.25,"sustain":0.1,"release":0.9,"volume":-15},"chipLead":{"voice":"osc","wave":"square","attack":0.002,"decay":0.08,"sustain":0.35,"release":0.05,"volume":-15},"fmBell":{"voice":"fm","ratio":3.5,"index":4,"modDecay":0.8,"attack":0.002,"decay":0.6,"sustain":0.1,"release":1.2,"volume":-16},"kick":{"voice":"membrane","octaves":5,"pitchDecay":0.045,"attack":0.001,"decay":0.35,"sustain":0,"release":0.05,"volume":-8},"hat":{"voice":"noise","attack":0.001,"decay":0.045,"sustain":0,"release":0.01,"volume":-22,"filter":{"mode":"highpass","freq":8000}},"burstSoft":{"voice":"noise","attack":0.001,"decay":0.18,"sustain":0,"release":0.05,"volume":-16,"filter":{"mode":"highpass","freq":1200}},"sawStab":{"voice":"osc","wave":"sawtooth","detune":12,"unison":4,"attack":0.003,"decay":0.24,"sustain":0,"release":0.08,"volume":-18,"filter":{"mode":"lowpass","q":1.2},"filterEnv":{"from":2200,"to":420,"decay":0.2}},"guitarClean":{"voice":"string","pluckDamping":0.72,"pluckDecay":0.9965,"pick":0.42,"attack":0.006,"decay":0.05,"sustain":1,"release":0.14,"volume":-12,"filter":{"mode":"lowpass","freq":2800,"q":0.7}},"guitarNylon":{"voice":"string","pluckDamping":0.9,"pluckDecay":0.9955,"pick":0.65,"attack":0.008,"decay":0.05,"sustain":1,"release":0.16,"volume":-12,"filter":{"mode":"lowpass","freq":2100,"q":0.6}},"guitarMuted":{"voice":"string","pluckDamping":0.6,"pluckDecay":0.984,"pick":0.22,"attack":0.003,"decay":0.04,"sustain":1,"release":0.06,"volume":-11,"filter":{"mode":"lowpass","freq":3000,"q":0.7}},"guitarLead":{"voice":"string","pluckDamping":0.5,"pluckDecay":0.9985,"pick":0.28,"attack":0.004,"decay":0.06,"sustain":1,"release":0.2,"volume":-13,"filter":{"mode":"lowpass","freq":2600,"q":3}},"guitarElectric":{"voice":"string","pluckDamping":0.42,"pluckDecay":0.9986,"pick":0.18,"attack":0.003,"decay":0.06,"sustain":1,"release":0.18,"volume":-14},"guitarAmp":{"voice":"string","pluckDamping":0.42,"pluckDecay":0.999,"pick":0.15,"pluckDetune":9,"attack":0.003,"decay":0.06,"sustain":1,"release":0.22,"volume":-14},"violin":{"voice":"osc","wave":"sawtooth","attack":0.16,"decay":0.2,"sustain":0.85,"release":0.4,"volume":-17,"unison":3,"detune":10,"vibrato":{"rate":5.8,"depth":12},"filter":{"mode":"lowpass","freq":4200,"q":0.6}},"viola":{"voice":"osc","wave":"sawtooth","attack":0.2,"decay":0.2,"sustain":0.85,"release":0.45,"volume":-16,"unison":3,"detune":11,"vibrato":{"rate":5.4,"depth":12},"filter":{"mode":"lowpass","freq":3200,"q":0.6}},"cello":{"voice":"osc","wave":"sawtooth","attack":0.22,"decay":0.22,"sustain":0.85,"release":0.55,"volume":-15,"unison":3,"detune":9,"vibrato":{"rate":5,"depth":11},"filter":{"mode":"lowpass","freq":2400,"q":0.6}},"contrabass":{"voice":"osc","wave":"sawtooth","attack":0.18,"decay":0.2,"sustain":0.8,"release":0.45,"volume":-13,"unison":2,"detune":7,"vibrato":{"rate":4.6,"depth":8},"filter":{"mode":"lowpass","freq":1300,"q":0.7}},"trumpet":{"voice":"osc","wave":"sawtooth","attack":0.03,"decay":0.1,"sustain":0.8,"release":0.2,"volume":-16,"unison":2,"detune":6,"vibrato":{"rate":5.6,"depth":9,"delay":0.3},"filter":{"mode":"lowpass","q":1.4},"filterEnv":{"from":800,"to":4800,"decay":0.06}},"frenchHorn":{"voice":"osc","wave":"sawtooth","attack":0.06,"decay":0.12,"sustain":0.85,"release":0.4,"volume":-15,"unison":2,"detune":8,"vibrato":{"rate":5,"depth":7,"delay":0.35},"filter":{"mode":"lowpass","q":1.1},"filterEnv":{"from":400,"to":2600,"decay":0.12}},"trombone":{"voice":"osc","wave":"sawtooth","attack":0.04,"decay":0.1,"sustain":0.82,"release":0.3,"volume":-15,"unison":2,"detune":6,"vibrato":{"rate":5.2,"depth":8,"delay":0.3},"filter":{"mode":"lowpass","q":1.3},"filterEnv":{"from":450,"to":3200,"decay":0.08}},"tuba":{"voice":"osc","wave":"sawtooth","attack":0.05,"decay":0.12,"sustain":0.8,"release":0.35,"volume":-12,"unison":1,"detune":0,"vibrato":{"rate":4.5,"depth":5,"delay":0.4},"filter":{"mode":"lowpass","q":1.2},"filterEnv":{"from":250,"to":1500,"decay":0.1}},"shamisen":{"voice":"string","pluckDamping":0.22,"pluckDecay":0.991,"pick":0.04,"attack":0.002,"decay":0.04,"sustain":1,"release":0.08,"volume":-12,"filter":{"mode":"highpass","freq":260,"q":0.7},"attackNoise":{"level":-9,"decay":0.022,"tone":2400,"q":0.6}},"erhu":{"voice":"osc","wave":"sawtooth","attack":0.09,"decay":0.15,"sustain":0.9,"release":0.4,"volume":-16,"unison":1,"detune":0,"vibrato":{"rate":6.2,"depth":22,"delay":0.12},"filter":{"mode":"lowpass","freq":2200,"q":3}},"rhodes":{"voice":"fm","ratio":1,"index":1.8,"modDecay":0.4,"attack":0.004,"decay":0.6,"sustain":0.5,"release":0.9,"volume":-14,"filter":{"mode":"lowpass","freq":3800,"q":0.7},"velToFilter":1.2},"harpsichord":{"voice":"string","pluckDamping":0.3,"pluckDecay":0.994,"pick":0,"attack":0.002,"decay":0.04,"sustain":1,"release":0.1,"volume":-14,"filter":{"mode":"lowpass","freq":4600,"q":0.6}},"clav":{"voice":"string","pluckDamping":0.35,"pluckDecay":0.988,"pick":0.08,"attack":0.002,"decay":0.04,"sustain":1,"release":0.06,"volume":-13,"filter":{"mode":"lowpass","freq":3200,"q":1.4},"velToFilter":0.9},"piano":{"voice":"string","pluckDamping":0.55,"pluckDecay":0.998,"pick":0.3,"pluckDetune":2.5,"maxRing":6,"attack":0.004,"decay":0.05,"sustain":1,"release":0.16,"volume":-12,"filter":{"mode":"lowpass","freq":3400,"q":0.7},"velToFilter":1.6,"attackNoise":{"level":-20,"decay":0.014,"tone":320,"q":0.7}},"celesta":{"voice":"modal","attack":0.002,"volume":-12,"partials":[{"ratio":1,"gain":1,"decay":1.6},{"ratio":4,"gain":0.22,"decay":0.5},{"ratio":5.4,"gain":0.08,"decay":0.2}],"attackNoise":{"level":-26,"decay":0.006,"tone":3800,"q":0.5}},"musicBox":{"voice":"modal","attack":0.001,"volume":-16,"partials":[{"ratio":1,"gain":1,"decay":1.2},{"ratio":3.4,"gain":0.3,"decay":0.5},{"ratio":6.8,"gain":0.14,"decay":0.25}],"attackNoise":{"level":-30,"decay":0.005,"tone":5200,"q":0.5}},"organ":{"voice":"osc","wave":"triangle","attack":0.006,"decay":0.02,"sustain":1,"release":0.08,"volume":-16,"unison":2,"detune":4,"filter":{"mode":"lowpass","freq":4200,"q":0.5}},"steelpan":{"voice":"modal","attack":0.002,"volume":-9,"partials":[{"ratio":1,"gain":1,"decay":1.3},{"ratio":2,"gain":0.55,"decay":1},{"ratio":3,"gain":0.32,"decay":0.7},{"ratio":4,"gain":0.18,"decay":0.45},{"ratio":5.4,"gain":0.12,"decay":0.26},{"ratio":6.9,"gain":0.08,"decay":0.17}],"attackNoise":{"level":-20,"decay":0.008,"tone":4500,"q":0.5}}};
+const PS_THEME = {"kind":"beats-ambient","title":"Philosopher's Stone — The Laboratory","bpm":104,"swing":0.14,"seed":26,"progression":[{"root":"C3","chord":["C4","E4","G4"]},{"root":"F2","chord":["F3","A3","C4"]},{"root":"A2","chord":["A3","C4","E4"]},{"root":"G2","chord":["G3","B3","D4"]}],"channels":[{"name":"bed","role":"harmony","patch":"pad"},{"name":"roots","role":"roots","patch":"tuba"},{"name":"bubbles","role":"melody","patch":"celesta","sequence":{"table":["E5","G5","C6","B5","A5","C6","E6","G5"],"gate":0.55}},{"name":"shimmer","role":"pulse","patch":"hat","steps":[0.4,0,0.2,0.1,0.4,0,0.2,0,0.4,0,0.25,0.1,0.4,0,0.3,0.2]}]};
+const PS_SFX = {"kind":"beats-sfx","title":"Philosopher's Stone — Foley","cues":{"swap":[{"type":"thump","from":"E4","to":"A4"}],"invalid":[{"type":"thump","from":"D3","to":"B2"}],"match":[{"type":"burst"},{"type":"sweep","from":"C5","to":"G5"}],"cascade":[{"type":"burst"},{"type":"sweep","from":"G5","to":"E6"}],"promote":[{"type":"ring"},{"type":"sweep","from":"C5","to":"C6"}],"stone":[{"type":"ring"},{"type":"sweep","from":"C4","to":"C7"},{"type":"burst"}],"reshuffle":[{"type":"sweep","from":"A5","to":"C5"}],"levelup":[{"type":"ring"},{"type":"sweep","from":"C5","to":"G6"}],"timesup":[{"type":"sweep","from":"G4","to":"G2"},{"type":"thump","from":"C3","to":"C2"}]}};
+
+
+const SCALE = 4;
+const TP = 16 * SCALE;                 // one gem cell in px
+const SWAP_MS = 240, POP_MS = 300, FALL_MS = 380, SWAP_SLIDE_MS = 200; // slow enough to read
+const world = document.getElementById('game');
+const cursorEl = document.getElementById('cursor');
+const splash = document.getElementById('splash');
+const overEl = document.getElementById('over');
+const overMsg = document.getElementById('over-msg');
+const hudEl = document.getElementById('hud');
+const timeFill = document.getElementById('timebar-fill');
+const freeBtn = document.getElementById('free-btn');
+const timedBtn = document.getElementById('timed-btn');
+const el = (id) => document.getElementById(id);
+const hud = { score: el('score'), moves: el('moves'), stones: el('stones'), chain: el('chain'),
+  level: el('level'), target: el('target'), time: el('time') };
+const fmtScore = (s) => String(Math.min(s, 9999999)).padStart(7, '0');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let mode = 'free';
+let state = newGame((Date.now() & 0xffffffff) >>> 0, { mode });
+let cursor = { x: 0, y: 0 };
+// the keyboard cursor is noise on touch screens — hidden there until a key moves it
+let cursorSeen = !matchMedia('(pointer: coarse)').matches;
+let started = false;
+let animating = false;
+let last = performance.now();
+
+// --- audio (beats): a theme loop + foley cues, started on the first user gesture ---
+
+let actx = null, beng = null, musicStarted = false, muted = false;
+const ensureAudio = () => {
+  if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); beng = KERNEL.createEngine(actx, {}); beng.setMuted(muted); }
+  if (actx.state === 'suspended') actx.resume();
+};
+const startMusic = () => { ensureAudio(); if (!musicStarted) { beng.startAmbient(PS_THEME, PATCHES); musicStarted = true; } };
+const sfx = (id) => { if (beng && !muted && PS_SFX.cues[id]) beng.playCue(PS_SFX.cues[id]); };
+const muteBtn = document.getElementById('mute-btn');
+muteBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); muted = !muted; muteBtn.classList.toggle('muted', muted); muteBtn.setAttribute('aria-pressed', String(muted)); beng.setMuted(muted); });
+muteBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+
+const cellKind = (st, p) => (st.grid[p.y][p.x] || {}).kind;
+
+// --- per-gem element board ---
+const sizeBoard = () => { world.style.width = state.W * TP + 'px'; world.style.height = state.H * TP + 'px'; };
+const place = (g, x, row) => { g.style.transform = 'translate(' + x * TP + 'px,' + row * TP + 'px)'; };
+const makeGem = (cell) => { const g = document.createElement('div'); g.className = 'gem'; g.innerHTML = renderCellSvg(cell, SCALE); world.appendChild(g); return g; };
+// lay a whole grid out statically, return a (x,y)->element map
+const layout = (grid) => {
+  sizeBoard();
+  world.classList.remove('falling');
+  world.innerHTML = '';
+  const map = {};
+  for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) {
+    if (!grid[y][x]) continue;
+    const g = makeGem(grid[y][x]);
+    place(g, x, y);
+    map[x + ',' + y] = g;
+  }
+  return map;
+};
+
+const renderCursor = () => {
+  cursorEl.style.display = cursorSeen ? '' : 'none';
+  cursorEl.style.width = cursorEl.style.height = TP + 'px';
+  cursorEl.style.transform = 'translate(' + cursor.x * TP + 'px,' + cursor.y * TP + 'px)';
+};
+const renderHud = () => {
+  const o = resolveOverlay(state);
+  hud.score.textContent = o.score;
+  hud.stones.textContent = o.stones;
+  if (o.mode === 'timed') {
+    hud.level.textContent = o.level;
+    hud.target.textContent = o.progress + ' / ' + o.target;
+    hud.time.textContent = o.timeSec + 's';
+    timeFill.style.width = Math.round(o.timeFrac * 100) + '%';
+    timeFill.style.background = o.timeFrac > 0.5 ? '#33c866' : o.timeFrac > 0.25 ? '#e8c840' : '#e8564a';
+    overEl.style.display = o.status === 'over' ? 'flex' : 'none';
+    if (o.status === 'over') overMsg.textContent = "TIME'S UP — reached level " + o.level;
+  } else {
+    hud.moves.textContent = o.moves;
+    hud.chain.textContent = o.chain > 1 ? '×' + o.chain : '—';
+    overEl.style.display = 'none';
+  }
+};
+const render = () => {
+  const map = layout(state.grid);
+  if (state.sel && map[state.sel.x + ',' + state.sel.y]) map[state.sel.x + ',' + state.sel.y].classList.add('armed');
+  renderHud();
+  renderCursor();
+};
+
+// --- cascade animation: pop (flash+fade the matched) then drop (slide survivors + fresh gems) ---
+const doPop = (prevGrid, popGrid) => new Promise((res) => {
+  const map = layout(prevGrid);
+  let popped = false;
+  for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) {
+    const before = prevGrid[y][x];
+    const after = popGrid[y][x];
+    const g = map[x + ',' + y];
+    if (!g) continue;
+    if (before && !after) { g.classList.add('popping'); popped = true; }        // matched → gone
+    else if (before && after && after.kind !== before.kind) g.innerHTML = renderCellSvg(after, SCALE); // promoted in place
+  }
+  setTimeout(res, popped ? POP_MS : 40);
+});
+const doFall = (popGrid, settledGrid) => new Promise((res) => {
+  sizeBoard();
+  world.classList.remove('falling');
+  world.innerHTML = '';
+  const moving = [];
+  for (let x = 0; x < state.W; x++) {
+    const survivors = [];
+    for (let y = 0; y < state.H; y++) if (popGrid[y][x]) survivors.push(y);
+    const k = survivors.length;
+    survivors.forEach((py, j) => { const toRow = state.H - k + j; const g = makeGem(settledGrid[toRow][x]); place(g, x, py); moving.push([g, x, toRow]); });
+    for (let r = 0; r < state.H - k; r++) { const g = makeGem(settledGrid[r][x]); place(g, x, r - (state.H - k)); moving.push([g, x, r]); } // fresh gems from above
+  }
+  world.offsetHeight; // commit start positions
+  requestAnimationFrame(() => {
+    world.classList.add('falling');
+    for (const [g, x, toRow] of moving) place(g, x, toRow);
+    setTimeout(() => { world.classList.remove('falling'); res(); }, FALL_MS);
+  });
+});
+const manh = (p, q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
+// slide the two swapped gems past each other; layout(before) then move them to each other's cell
+const doSwapSlide = (grid, a, b) => new Promise((res) => {
+  const map = layout(grid);
+  const ea = map[a.x + ',' + a.y], eb = map[b.x + ',' + b.y];
+  if (ea) ea.style.zIndex = 3;
+  if (eb) eb.style.zIndex = 3;
+  world.offsetHeight;                       // commit start positions
+  requestAnimationFrame(() => {
+    world.classList.add('swapping');
+    if (ea) place(ea, b.x, b.y);
+    if (eb) place(eb, a.x, a.y);
+    setTimeout(() => { world.classList.remove('swapping'); res(); }, SWAP_SLIDE_MS);
+  });
+});
+// the Bejeweled "no match" reject: slide together, then snap back
+const rejectSwap = (grid, a, b) => new Promise((res) => {
+  const map = layout(grid);
+  const ea = map[a.x + ',' + a.y], eb = map[b.x + ',' + b.y];
+  if (ea) ea.style.zIndex = 3;
+  if (eb) eb.style.zIndex = 3;
+  world.offsetHeight;
+  requestAnimationFrame(() => {
+    world.classList.add('swapping');
+    if (ea) place(ea, b.x, b.y);
+    if (eb) place(eb, a.x, a.y);
+    setTimeout(() => {
+      if (ea) place(ea, a.x, a.y);          // ... and back
+      if (eb) place(eb, b.x, b.y);
+      setTimeout(() => { world.classList.remove('swapping'); res(); }, SWAP_SLIDE_MS);
+    }, SWAP_SLIDE_MS);
+  });
+});
+
+const playCascade = async (frames, trace, stoneSwap, skipSwap) => {
+  animating = true;
+  if (!skipSwap) { layout(frames[0].grid); await wait(SWAP_MS); } // show the swapped board (stone detonation etc.)
+  hud.score.textContent = fmtScore(frames[0].score);
+  if (skipSwap) await wait(90);            // a brief beat after the swap slide, before the first pop
+  let prev = frames[0].grid;
+  let pass = 0;
+  for (let i = 1; i + 1 < frames.length; i += 2) {
+    hud.score.textContent = fmtScore(frames[i].score);
+    const mints = (trace[pass] && trace[pass].mints) || [];
+    if (mints.includes('stone')) sfx('stone');                       // a straight-5 brewed the Stone
+    else if (mints.includes('line') || mints.includes('area')) sfx('promote');
+    else if (!(pass === 0 && stoneSwap)) sfx(pass === 0 ? 'match' : 'cascade');
+    await doPop(prev, frames[i].grid);
+    await doFall(frames[i].grid, frames[i + 1].grid);
+    prev = frames[i + 1].grid;
+    pass++;
+  }
+  animating = false;
+  render();
+};
+
+const begin = () => { startMusic(); if (!started) { started = true; splash.style.display = 'none'; last = performance.now(); } };
+const dispatch = async (action) => {
+  if (animating) return; // input locked mid-animation
+  const before = state;
+  // a "swap move" is an explicit swap, or a select onto an armed adjacent cell
+  let pair = null;
+  if (action.type === 'swap') pair = { a: action.a, b: action.b };
+  else if (action.type === 'select' && before.sel && manh(before.sel, { x: action.x, y: action.y }) === 1)
+    pair = { a: before.sel, b: { x: action.x, y: action.y } };
+  const stoneSwap = pair && (cellKind(before, pair.a) === 'stone' || cellKind(before, pair.b) === 'stone');
+  const after = step(state, action);
+  const committed = after.moves > before.moves; // a real swap landed
+
+  if (pair && !committed) {                // attempted swap, no match → slide together and snap back
+    state = after;                         // (clears sel, if a select drove it)
+    sfx('invalid');
+    animating = true;
+    await rejectSwap(before.grid, pair.a, pair.b);
+    animating = false;
+    render();
+    return;
+  }
+  if (after === before) return;            // nothing changed (tapped empty / same cell)
+  state = after;
+  if (pair && committed) {
+    if (mode === 'timed' && before.level && after.level > before.level) sfx('levelup');
+    animating = true;
+    if (stoneSwap) {                       // the Stone activates in place (no trade), then transmutes
+      sfx('stone');
+      await playCascade(after.cascade, after.lastTrace, true, false);
+    } else {                              // slide the two gems past each other, then cascade
+      sfx('swap');
+      await doSwapSlide(before.grid, pair.a, pair.b);
+      await playCascade(after.cascade, after.lastTrace, false, true);
+    }
+    return;
+  }
+  render();                                // arm / deselect / reselect
+};
+
+const newRun = (m) => {
+  mode = m;
+  state = newGame((Date.now() & 0xffffffff) >>> 0, { mode });
+  cursor = { x: 0, y: 0 };
+  started = false;
+  animating = false;
+  splash.style.display = 'flex';
+  overEl.style.display = 'none';
+  hudEl.className = mode;
+  freeBtn.classList.toggle('on', mode === 'free');
+  timedBtn.classList.toggle('on', mode === 'timed');
+  render();
+};
+freeBtn.addEventListener('click', () => newRun('free'));
+timedBtn.addEventListener('click', () => newRun('timed'));
+overEl.addEventListener('pointerdown', (e) => { e.preventDefault(); newRun(mode); });
+// the splash covers the board, so its own tap must lift the gate (touch has no keyboard)
+splash.addEventListener('pointerdown', (e) => { e.preventDefault(); begin(); });
+
+// the clock: wall-time deltas → reducer tick dt (timed mode; paused during a cascade)
+setInterval(() => {
+  const now = performance.now();
+  const dt = now - last;
+  last = now;
+  if (mode === 'timed' && started && !state.over && !animating) {
+    const before = state;
+    state = step(state, { type: 'tick', dt });
+    if (state !== before) { if (!before.over && state.over) sfx('timesup'); renderHud(); }
+  }
+}, 100);
+
+// --- pointer: tap a gem then an adjacent gem to swap, or drag one onto its neighbour ---
+const cellFromEvent = (e) => {
+  const rect = world.getBoundingClientRect();
+  const x = Math.floor((e.clientX - rect.left) / (rect.width / state.W));
+  const y = Math.floor((e.clientY - rect.top) / (rect.height / state.H));
+  return x >= 0 && y >= 0 && x < state.W && y < state.H ? { x, y } : null;
+};
+let downCell = null;
+world.addEventListener('pointerdown', (e) => { e.preventDefault(); begin(); downCell = cellFromEvent(e); });
+world.addEventListener('pointerup', (e) => {
+  e.preventDefault();
+  const up = cellFromEvent(e);
+  if (!downCell || !up) { downCell = null; return; }
+  if (up.x === downCell.x && up.y === downCell.y) dispatch({ type: 'select', x: up.x, y: up.y });
+  else if (Math.abs(up.x - downCell.x) + Math.abs(up.y - downCell.y) === 1) dispatch({ type: 'swap', a: downCell, b: up });
+  downCell = null;
+});
+world.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// --- keyboard: arrows move the cursor, enter arms it (and swaps into an armed neighbour) ---
+const STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+addEventListener('keydown', (e) => {
+  if (e.key === 'r' || e.key === 'R') { e.preventDefault(); newRun(mode); return; }
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cursorSeen = true; renderCursor(); begin(); dispatch({ type: 'select', x: cursor.x, y: cursor.y }); return; }
+  const d = STEPS[e.key];
+  if (!d) return;
+  e.preventDefault();
+  cursorSeen = true;
+  begin();
+  cursor = { x: Math.max(0, Math.min(state.W - 1, cursor.x + d[0])), y: Math.max(0, Math.min(state.H - 1, cursor.y + d[1])) };
+  renderCursor();
+});
+
+// --- fit: scale the fixed-size board to the viewport (the phone posture) ---
+// The gems keep their native TP coordinate space; the wrap is transform-scaled
+// as one unit, so cellFromEvent's getBoundingClientRect ratios stay true.
+const boardOuter = document.getElementById('board-outer');
+const boardWrapEl = document.getElementById('board-wrap');
+const fitBoard = () => {
+  const natW = state.W * TP, natH = state.H * TP;
+  const stacked = matchMedia('(max-width: 760px)').matches;
+  const chrome = stacked ? 190 : 40; // the stat strip + mode row above the board
+  const k = Math.min(1, (innerWidth - 12) / natW, (innerHeight - chrome) / natH);
+  boardWrapEl.style.transform = k < 1 ? 'scale(' + k + ')' : '';
+  boardOuter.style.width = Math.round(natW * k) + 'px';
+  boardOuter.style.height = Math.round(natH * k) + 'px';
+};
+addEventListener('resize', () => { fitBoard(); renderCursor(); });
+fitBoard();
+render();
+
+</script>

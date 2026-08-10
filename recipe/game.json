@@ -1,0 +1,16 @@
+{
+  "kind": "game",
+  "engine": "pixelizer",
+  "reducer": "philosophers-stone",
+  "register": "32bit",
+  "title": "Philosopher's Stone",
+  "music": true,
+  "menu": {
+    "tagline": "a cute-alchemy match-3 — swap reagents to transmute; promote matches into Aqua Vitae, the Athanor furnace, and the Stone itself (Free Play or the timed Alchemist’s Trial)"
+  },
+  "theme": {
+    "accent": "#c9a227",
+    "accent2": "#7ad1a6",
+    "style": "hud"
+  }
+}
