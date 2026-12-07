@@ -35,7 +35,13 @@ The same referee, drawn in 3D. Each reagent is a mineral from mojulo's crystal l
 | Amethyst | amethyst | a brilliant |
 | the Philosopher's Stone | opal | a cabochon |
 
-An Aqua Vitae and the Athanor glow brighter and carry their marks (a bar, a ring). The page plays the **saga**: thirty levels, each a goal (a score, or so many of one reagent dissolved) in a move budget, with up to three stars. Win one and the next opens; tap (or press Enter) to play on. Tap a stone and its neighbour to swap, or drag it; the arrows, Space and Enter work on a keyboard. The stones are lit as in a jeweller's light box, a bright field behind and above them, so each shows its colour through itself and the light in front sets its glints. They lie still until they move (a swap turns them a quarter, a fall a little), and a chain plays out one event at a time: the run dissolves, the stones fall, the board lands, then the next run. The sound is the classic cabinet's own theme and foley, synthesized in the browser, starting on your first tap; the sound button or M mutes it. Its room is a stone cell; the light past white is still to come.
+An Aqua Vitae and the Athanor glow brighter and carry their marks (a bar, a ring). Its title menu offers three modes:
+
+- **The Saga**: thirty levels, each a goal (a score, or so many of one reagent dissolved) in a move budget, with up to three stars. Win one and the next opens; tap (or press Enter) to play on.
+- **Free Play**: endless score attack, as in the classic.
+- **The Alchemist's Trial**: the classic's timed mode. Cross each level's target before the fire dies; every level burns shorter.
+
+The menu button (or Esc) returns to the title. Tap a stone and its neighbour to swap, or drag it; the arrows, Space and Enter work on a keyboard. The stones are lit as in a jeweller's light box, a bright field behind and above them, so each shows its colour through itself and the light in front sets its glints. They lie still until they move: a swap turns them half round and tumbles them across their path, a fall spins and tumbles them as they drop, and a chain plays out one event at a time: the run dissolves, the stones fall, the board lands, then the next run. The sound is the classic cabinet's own theme and foley, synthesized in the browser, starting on your first tap; the sound button or M mutes it. Its room is a stone cell; the light past white is still to come.
 
 `hd/index.html` (~2 MB) carries three.js, the scene, the minerals' optics and the same reducer as the classic page. It opens straight from the filesystem too.
 
@@ -58,7 +64,7 @@ There is no game server and no external dependency — `game.html` (~140 KB) car
 
 HD:
 
-- sketch ref: `sk_philosophers_stone_hd` (a `stage` with a `match3` board: mode saga, set alchemy, kit gothic-stone)
+- sketch ref: `sk_philosophers_stone_hd` (a `stage` with a `match3` board: its menu on, opening on the saga, set alchemy, kit gothic-stone)
 - manifest sha256/16: `3fe54bd21ab9b245` ([`recipe/hd.json`](recipe/hd.json))
 - the board's stage as mojulo's quick goal `match3` lays it (`design_game({ quick: { goal: 'match3' } })`), exported by `export_model({ format: 'html' })`; unreleased: on mojulo's [`1207-puzzle-rail`](https://github.com/zombico/mojulo/tree/1207-puzzle-rail) branch
 

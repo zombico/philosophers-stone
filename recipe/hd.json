@@ -48,8 +48,10 @@
       "seed": 1,
       "levels": 30
     },
+    "seed": 1,
     "set": "alchemy",
     "kit": "gothic-stone",
+    "menu": true,
     "title": "Philosopher's Stone"
   }
 }
