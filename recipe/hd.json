@@ -1,0 +1,55 @@
+{
+  "kind": "stage",
+  "kit": "gothic-stone",
+  "title": "Philosopher's Stone",
+  "dress": false,
+  "viewBox": {
+    "width": 1280,
+    "height": 720
+  },
+  "rooms": [
+    {
+      "id": "cell",
+      "x": -5,
+      "y": 0,
+      "w": 10,
+      "d": 12,
+      "h": 8,
+      "open": [
+        "-y"
+      ]
+    }
+  ],
+  "lights": "auto",
+  "camera": {
+    "name": "player",
+    "worldFraming": {
+      "cameraPosition": [
+        0,
+        0.7,
+        3.3
+      ],
+      "lookAt": [
+        0,
+        9.5,
+        2.9
+      ],
+      "horizontalFov": 58,
+      "pictureCenter": [
+        640,
+        360
+      ]
+    }
+  },
+  "match3": {
+    "mode": "saga",
+    "level": 1,
+    "saga": {
+      "seed": 1,
+      "levels": 30
+    },
+    "set": "alchemy",
+    "kit": "gothic-stone",
+    "title": "Philosopher's Stone"
+  }
+}

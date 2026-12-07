@@ -1,5 +1,33 @@
 <!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8">
-<meta http-equiv="refresh" content="0; url=game.html">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Philosopher's Stone</title>
-<a href="game.html">Play Philosopher's Stone</a>
+<style>
+  html, body { margin: 0; min-height: 100%; background: #0b0d12; color: #efe6cc; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 20px; }
+  h1 { margin: 0 0 6px; font-size: 40px; letter-spacing: .5px; color: #fff; }
+  .tag { margin: 0 0 32px; color: rgba(239, 230, 204, .75); }
+  .play { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  a.card { display: block; text-decoration: none; color: inherit; background: rgba(20, 22, 30, .9); border: 1px solid #2a2c36; border-left: 4px solid #c9a227; padding: 20px 22px; border-radius: 4px; }
+  a.card:hover, a.card:focus { border-color: #c9a227; outline: none; }
+  a.card b { display: block; font-size: 22px; color: #fff; margin-bottom: 6px; }
+  a.card.hd b::after { content: "new"; margin-left: 10px; font-size: 11px; vertical-align: middle; padding: 2px 7px; border-radius: 9px; background: #c9a227; color: #0b0d12; letter-spacing: .5px; }
+  a.card span { color: rgba(239, 230, 204, .8); line-height: 1.45; font-size: 15px; }
+  footer { margin-top: 36px; font-size: 13px; color: rgba(239, 230, 204, .55); }
+  footer a { color: #7ad1a6; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Philosopher's Stone</h1>
+  <p class="tag">a cute-alchemy match-3: swap reagents to transmute</p>
+  <div class="play">
+    <a class="card hd" href="hd/index.html"><b>HD</b><span>In full light: every reagent a cut mineral (cinnabar, citrine, aquamarine, emerald, sapphire, amethyst) on a slab of stone. The saga, level after level, its goal in its moves and up to three stars.</span></a>
+    <a class="card" href="game.html"><b>Classic</b><span>The 32-bit cabinet: Free Play and the timed Alchemist's Trial, with its synthesized theme.</span></a>
+  </div>
+  <footer>Both are made by <a href="https://github.com/zombico/mojulo">mojulo</a> from the same reducer: the same moves score the same on either. Recipes in <a href="https://github.com/zombico/philosophers-stone/tree/main/recipe">recipe/</a>.</footer>
+</main>
+</body>
+</html>

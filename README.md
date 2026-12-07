@@ -4,7 +4,12 @@
 
 > a cute-alchemy match-3 — swap reagents to transmute
 
-A 32-bit match-3 game that runs entirely in your browser — no server, no install, no account. Exported from [mojulo](https://github.com/zombico/mojulo) as recipes, not renders: `recipe/` is the sovereign source, `game.html` is its deterministic derived render.
+A match-3 game that runs entirely in your browser — no server, no install, no account — in two depictions of one game:
+
+- **HD** ([`hd/`](https://zombico.github.io/philosophers-stone/hd/)): the board in full light, each reagent a cut mineral on a slab of stone.
+- **Classic** ([`game.html`](https://zombico.github.io/philosophers-stone/game.html)): the 32-bit cabinet.
+
+Exported from [mojulo](https://github.com/zombico/mojulo) as recipes, not renders: `recipe/` is the sovereign source, `hd/index.html` and `game.html` are its deterministic derived renders.
 
 ## How to play
 
@@ -15,6 +20,24 @@ The board is an 8×8 grid of colored **reagent** gems. Swap two adjacent reagent
 - a straight **5** brews the **Philosopher's Stone** itself — a prismatic bomb that transmutes every reagent of one color off the board
 
 Two modes: **Free Play** (endless score-attack) and the **Alchemist's Trial** (timed level progression). Touch and keyboard both work; the cabinet is phone-postured.
+
+## HD: the board in full light
+
+The same referee, drawn in 3D. Each reagent is a mineral from mojulo's crystal library, cut and lit by a live crystal shader: its refractive index and dispersion, its colour from its absorption bands, and its own natural habit, so the stones tell apart by shape as well as colour:
+
+| reagent | mineral | its shape |
+|---|---|---|
+| Cinnabar | cinnabar (glowing faintly: its index near 3 traps light) | a rhomb |
+| Sulfur | citrine | a pointed prism, standing up |
+| Vitriol | aquamarine | a six-sided prism, face on |
+| Verdigris | emerald | a six-sided prism, standing up |
+| Azurite | sapphire | a cabochon |
+| Amethyst | amethyst | a brilliant |
+| the Philosopher's Stone | opal | a cabochon |
+
+An Aqua Vitae and the Athanor glow brighter and carry their marks (a bar, a ring). The page plays the **saga**: thirty levels, each a goal (a score, or so many of one reagent dissolved) in a move budget, with up to three stars. Win one and the next opens; tap (or press Enter) to play on. Tap a stone and its neighbour to swap, or drag it; the arrows, Space and Enter work on a keyboard. Its room is a stone cell; the music and the light past white are still to come.
+
+`hd/index.html` (~2 MB) carries three.js, the scene, the minerals' optics and the same reducer as the classic page. It opens straight from the filesystem too.
 
 ## How it was built with mojulo
 
@@ -32,6 +55,14 @@ The minted artifact in mojulo is not this HTML — it is the small manifest in [
 There is no game server and no external dependency — `game.html` (~140 KB) carries the engine, the reducer, the skin, the shell, and the music kernel. Any static host serves it (GitHub Pages does here); opening it straight from the filesystem also plays, though some browsers mute the music from `file://`.
 
 ## Provenance
+
+HD:
+
+- sketch ref: `sk_philosophers_stone_hd` (a `stage` with a `match3` board: mode saga, set alchemy, kit gothic-stone)
+- manifest sha256/16: `3fe54bd21ab9b245` ([`recipe/hd.json`](recipe/hd.json))
+- the board's stage as mojulo's quick goal `match3` lays it (`design_game({ quick: { goal: 'match3' } })`), exported by `export_model({ format: 'html' })`; unreleased: on mojulo's [`1207-puzzle-rail`](https://github.com/zombico/mojulo/tree/1207-puzzle-rail) branch
+
+Classic:
 
 - game ref: `sk_philosophers_stone`
 - manifest sha256/16: `2fc8d59708094409`
